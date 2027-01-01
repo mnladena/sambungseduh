@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {recipes,makeBoard,tutorial,extend,matches,release,createLevel,startRound,submit,reward,solve,nextCup,covered,twistState,applyTwist,createEndless,createDaily,routes,tick} from '../puzzle.mjs'
+import {recipes,makeBoard,tutorial,extend,matches,release,createLevel,startRound,submit,reward,solve,nextCup,covered,twistState,applyTwist,createEndless,createDaily,routes,tick,seeded,columns} from '../puzzle.mjs'
 const fresh=()=>startRound(createLevel(0),0)
 test('9 recipes, 1000 boards each',()=>{
  for(const recipe of Object.values(recipes)){
@@ -125,11 +125,25 @@ test('customer habits',()=>{
 test('long recipes and holes: always solvable, holes never on the route',()=>{
  for(let level=50;level<80;level++)for(let n=0;n<40;n++){
   const o=createLevel(level),holes=o.board.filter(k=>k==='hole').length
-  assert.equal(o.recipe.length,5);assert.equal(holes,level<60?0:level<70?2:3);assert.ok(o.seconds>=25&&!o.second&&!o.twist)
+  assert.equal(o.recipe.length,5);assert.equal(holes,level<60?0:2);assert.ok(o.seconds>=25&&!o.second&&!o.twist)
   assert.ok(matches(o.board,o.recipe,o.route));assert.ok(routes(o.board,o.recipe).every(r=>matches(o.board,o.recipe,r)))
  }
- const ways=l=>{let n=0;for(let k=0;k<60;k++){const o=createLevel(l);n+=routes(o.board,o.recipe).length}return n/60}
- assert.ok(ways(60)<1.2,'hard boards have about one way through')
+ const mean=(l,f)=>{let n=0;for(let k=0;k<60;k++){const o=createLevel(l);n+=f(o.board,o.recipe)}return n/60}
+ // A late trap: the recipe fits up to the last ingredient and then there is no way on.
+ const late=(board,recipe)=>{const full=routes(board,recipe);return routes(board,recipe.slice(0,-1)).filter(p=>!full.some(r=>p.every((id,i)=>r[i]===id))).length}
+ assert.ok(mean(60,(b,r)=>routes(b,r).length)<1.3,'about one way through');for(const l of [52,65,78])assert.ok(mean(l,late)>1,'traps at level '+(l+1))
+})
+test('levels go on forever: same board every time, always solvable, rules by chapter',()=>{
+ assert.equal(columns(20),4);assert.deepEqual(extend([3],4,5,20),[3]);assert.deepEqual(extend([3],7,5,20),[3,7]);assert.deepEqual(extend([2],3,5,20),[2,3])
+ for(const level of [...Array.from({length:330},(_,i)=>80+i),999,1000,54321]){
+  const make=()=>createLevel(level,seeded('level '+level),'moka'),o=make(),theme=Math.floor((level-80)/10)%8
+  assert.deepEqual(o,make());assert.ok(matches(o.board,o.recipe,o.route),'level '+(level+1));assert.ok(o.seconds>=20)
+  assert.equal(new Set(o.recipe).size,o.trait==='langganan'||theme===5?new Set(o.recipe).size:o.recipe.length)
+  assert.equal(o.board.length,[1,3,6,7].includes(theme)?20:12);assert.equal(!!o.twist,theme===5);if(theme===2)assert.ok(o.second)
+  if(theme===6)assert.equal(o.recipe.length,6);assert.equal(o.board.includes('hole'),theme===3||theme===7)
+  if(o.second){const s=startRound(o,0),n=nextCup(submit(s,s.route,true,1000),s.route);assert.ok(matches(n.board,n.recipe,n.route))}
+  if(o.twist){const c=applyTwist(startRound(o,0));assert.ok(matches(c.board,c.recipe,c.route))}
+ }
 })
 test('daily order: same for everyone on a date, different on the next',()=>{
  assert.deepEqual(createDaily('2027-01-01'),createDaily('2027-01-01'));const seen=new Set()

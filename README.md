@@ -23,9 +23,13 @@ Pada level 1, mulai di kiri atas, geser ke kanan satu petak lalu turun satu peta
 - customer.mjs melenturkan gambar pelanggan secara utuh di kanvas (kepala condong, mengangguk, berkedip, tangan menekan meja) dan mengatur ekspresi Laras, Dimas, Nisa, Pak Joko, dan Bu Sari serta merender gelas dengan Phaser 3. Ilustrasi enam menu ada di assets/menu.png. Versi ini memakai karakter clay, menggantikan rencana sprite Rubber Hose.
 - index.html dan style.css memuat tata letak responsif, wajah pelanggan, dan papan.
 - sw.js dan manifest.webmanifest membuat versi web bisa dipasang di HP dan dimainkan offline. Tombol Back di HP menjeda permainan, lalu kembali ke layar judul.
-- kedai.mjs berisi barang di Hias kedai serta cerita pelanggan. Cerita terbuka setelah 2, 5, dan 9 pesanan per pelanggan.
+- kedai.mjs berisi barang di Hias kedai serta cerita pelanggan. Cerita terbuka setelah 2, 5, 9, 12, dan 15 pesanan per pelanggan.
 - Pesanan Hari Ini: satu papan yang sama untuk semua orang pada tanggal yang sama, hadiah 5 koin sekali sehari.
 - tools/kedai.py merender latar kedai dari sudut pandang barista (pagi, senja, malam) dan tools/hiasan.py merender pajangan meja, keduanya dengan Blender 5.
+- Petunjuk (ikon lampu) menyalakan jalur satu bahan demi satu bahan. Gratis di Santai, 5 detik saat memakai waktu.
+- Mulai level 11 papan dipilih supaya punya jebakan, yaitu jalur yang cocok sampai hampir selesai lalu buntu. Setiap 80 level semua pelanggan berkumpul untuk pesta kecil.
+- Level tidak pernah habis. Mulai level 81 setiap 10 level menjadi bab baru dengan satu dari delapan tema bergiliran: resep ciptaan kedai, papan 20 petak, dua gelas, papan berlubang, sifat pelanggan, pesanan berubah, resep enam bahan, dan jam sibuk. Setiap putaran delapan tema sedikit lebih sulit sampai batas yang wajar. Nomor level yang sama selalu memberi papan yang sama.
+- Peta menampilkan perjalanan pemain. Level berikutnya terbuka setelah level sebelumnya selesai. Tiga bintang untuk tanpa salah dan tanpa petunjuk, dua bintang untuk paling banyak satu salah, selain itu satu bintang. Level kesepuluh setiap bab memberi hadiah 15 koin sekali. Main ulang hanya menghitung rekor dan bintang.
 - cursor.mjs menampilkan kursor sarung tangan clay (assets/sarung.png) beserta efek arah, klik, usap, lepas dan match. Hanya muncul untuk mouse.
 - sparks.mjs menggambar semua partikel di satu kanvas.
 - Combo: pesanan berturut-turut tanpa salah. Mulai combo ke-2 ada bonus 20 poin per tingkat, maksimal 80. Mulai combo ke-3 tip bertambah 1 koin. Salah, waktu habis, atau keluar di tengah ronde memutus combo. Main ulang papan yang sudah selesai hanya menghitung rekor. Mode Santai tidak memberi bonus waktu.

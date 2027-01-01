@@ -3,10 +3,12 @@ import assert from 'node:assert/strict'
 import {solve} from '../puzzle.mjs'
 const shots=process.argv[2],width=+(process.argv[3]||1280),height=+(process.argv[4]||720)
 const browser=await chromium.launch({channel:'chrome'})
+// Centre of a tile on a 3 x 4 or 4 x 5 tray.
+const spot=(g,i,n=12)=>{const c=n===20?4:3;return [g.x+(i%c+.5)*g.width/c,g.y+((i/c|0)+.5)*g.height/(n/c)]}
 const open=async state=>{
  const p=await browser.newPage({viewport:{width,height}})
- p.errors=[];p.on('pageerror',e=>p.errors.push(e.message));p.on('requestfailed',r=>p.errors.push(r.url()))
- await p.addInitScript(s=>{localStorage.keburu??=JSON.stringify(s)},{quiet:true,tutored:true,relax:false,...state})
+ p.errors=[];p.on('pageerror',e=>p.errors.push(e.message));p.on('requestfailed',r=>{if(r.failure()?.errorText!=='net::ERR_ABORTED')p.errors.push(r.url())})
+ await p.addInitScript(s=>{localStorage.keburu??=JSON.stringify(s)},{quiet:true,tutored:true,relax:false,top:200,...state})
  await p.goto(new URL(process.env.GAME||'../dist/index.html',import.meta.url).href)
  if(!state.stay)await p.click('#play')
  p.shot=async n=>{if(!shots)return;await p.waitForTimeout(280);await p.screenshot({path:shots+'/mode-'+n+'-'+width+'.png'})}
@@ -18,14 +20,14 @@ const open=async state=>{
   const [board,recipe]=await p.evaluate(()=>['#board [data-i]','.slip.active .tile'].map(q=>[...document.querySelectorAll(q)].map(e=>e.classList[1])))
   const route=solve(board,recipe);assert.ok(route,'no route on screen')
   const g=await p.locator('#board').boundingBox()
-  for(const [k,i] of route.entries()){await p.mouse.move(g.x+(i%3+.5)*g.width/3,g.y+((i/3|0)+.5)*g.height/4);if(!k)await p.mouse.down()}
+  for(const [k,i] of route.entries()){await p.mouse.move(...spot(g,i,board.length));if(!k)await p.mouse.down()}
   if(release)await p.mouse.up()
   return recipe
  }
  // Everything in the play view must stay on screen and apart.
  p.fits=async()=>{
-  await p.waitForSelector('#counter:not(.enter)')
-  const r=await p.evaluate(()=>['#target','#board','#tip','.card'].flatMap(q=>[...document.querySelectorAll(q)].map(e=>{const b=e.getBoundingClientRect();return [q,b.left,b.top,b.right,b.bottom]})))
+  await p.waitForSelector('#counter:not(.enter)',{state:'attached'})
+  const r=await p.evaluate(()=>['#target','#board','#tip','#hint','.card','.maphead'].flatMap(q=>[...document.querySelectorAll(q)].map(e=>{const b=e.getBoundingClientRect();return [q,b.left,b.top,b.right,b.bottom]})))
   for(const [q,l,t,rt,b] of r)assert.ok(l>=0&&t>=0&&rt<=width+1&&b<=height+1,q+' leaves the screen: '+[l,t,rt,b])
   const t=r.find(x=>x[0]==='#target'),b=r.find(x=>x[0]==='#board');if(t&&b)assert.ok(t[4]<=b[2]+1,'ticket overlaps board')
   // The longest line must fit beside the customer without covering anything.
@@ -75,7 +77,7 @@ const endless=async()=>{
  await p.fits();await p.shot('endless-result')
  const s=await p.saved();assert.equal(s.record.served,4);assert.ok(s.record.score>4*170+120);assert.equal(s.balance,4+4+5+5);assert.equal(s.combo,0);assert.deepEqual(s.done,[])
  await p.click('#next');await p.click('#levels');await p.fits();await p.shot('levels')
- assert.equal(await p.locator('[data-level]').count(),80);await p.click('[data-level="49"]');assert.match(await p.innerText('#levels'),/50/)
+ await p.click('[data-level="49"]');assert.match(await p.innerText('#levels'),/50/)
  assert.deepEqual(p.errors,[])
 }
 const edges=async()=>{
@@ -101,7 +103,7 @@ const habits=async()=>{
  await p.click('#logo');await pick(12);assert.match(await p.innerText('.label'),/Perfeksionis/);await p.click('#go')
  const g=await p.locator('#board').boundingBox(),[board,recipe]=await p.evaluate(()=>['#board [data-i]','.slip.active .tile'].map(q=>[...document.querySelectorAll(q)].map(e=>e.classList[1])))
  const row=[0,1,2,5].slice(0,recipe.length),path=row.every((id,k)=>board[id]===recipe[k])?row.slice().reverse():row
- for(const [k,i] of path.entries()){await p.mouse.move(g.x+(i%3+.5)*g.width/3,g.y+((i/3|0)+.5)*g.height/4);if(!k)await p.mouse.down()}
+ for(const [k,i] of path.entries()){await p.mouse.move(...spot(g,i));if(!k)await p.mouse.down()}
  await p.mouse.up();await p.tip('Urutan salah');await p.waitForSelector('#retry');assert.match(await p.innerText('.inner'),/Belum pas/)
  await p.click('#next');await pick(13);assert.match(await p.innerText('.ticket h1'),/Seperti biasa/);await p.fits();await p.shot('regular-order');await p.click('#go')
  assert.equal(await p.locator('.target .covered').count(),1);await p.click('#peek');await p.serve();await p.waitForSelector('#next');assert.equal((await p.saved()).usual,last)
@@ -155,7 +157,54 @@ const extras=async()=>{
  await p.click('#next');assert.match(await p.innerText('#today'),/✓/);await p.click('#today');await p.click('#go');await p.serve();await p.waitForSelector('#next');assert.equal((await p.saved()).balance,s.balance)
  await p.click('#next');await p.click('#play');assert.match(await p.innerText('#levels'),/Level 61/);assert.deepEqual(p.errors,[])
 }
-const scenes={twoCups,changes,endless,edges,habits,titleScreen,tutorial,extras}
-const queue=process.env.SCENES?.split(',')||Object.keys(scenes)
+const ending=async()=>{
+ // Hints: free in relaxed mode, one ingredient at a time, and following them serves the drink.
+ const p=await open({level:65,relax:true});await p.click('#go');await p.ready()
+ for(let n=1;n<=5;n++){await p.click('#hint');assert.equal(await p.locator('.hint').count(),n)}
+ assert.deepEqual(await p.evaluate(()=>{const m=document.querySelector('main');m.scrollLeft=m.scrollTop=50;return [m.scrollLeft,m.scrollTop,scrollX,scrollY]}),[0,0,0,0]);await p.fits();await p.shot('hint')
+ const way=await p.evaluate(()=>[...document.querySelectorAll('.hint')].map(e=>[+e.style.getPropertyValue('--hint').replace(/"/g,''),+e.dataset.i]).sort((a,b)=>a[0]-b[0]).map(a=>a[1])),g=await p.locator('#board').boundingBox()
+ for(const [k,i] of way.entries()){await p.mouse.move(...spot(g,i));if(!k)await p.mouse.down()}
+ await p.mouse.up();await p.waitForSelector('#next');assert.equal(await p.locator('#hint').count(),0);assert.deepEqual(p.errors,[])
+ // Against the clock a hint costs five seconds, and the last level ends with everyone at the bar.
+ const q=await open({level:79,top:79,combo:0,done:[...Array(79).keys()],met:[16,15,16,16,15]});await q.click('#go');await q.ready()
+ // Measured inside the page, so a busy computer cannot stretch it.
+ const cost=await q.evaluate(async()=>{const s=()=>+document.querySelector('#clock').textContent.slice(3),from=s();document.querySelector('#hint').click();for(let n=0;n<4;n++)await new Promise(requestAnimationFrame);return from-s()});assert.ok(cost>=5&&cost<=7,'cost '+cost)
+ await q.serve();await q.waitForSelector('#next');await q.click('#next');await q.waitForSelector('.crowd');assert.equal(await q.locator('.crowd span').count(),5)
+ const out=await q.evaluate(()=>[...document.querySelectorAll('.crowd span,.card')].map(e=>{const b=e.getBoundingClientRect();return [e.className,b.left,b.top,b.right,b.bottom,b.height]}));for(const [n,l,t,r,b,h] of out)assert.ok(h>30&&l>=-width*.03&&t>=-1&&r<=width*1.03&&b<=height+1,'ending '+[n,l,t,r,b])
+ await q.shot('ending');await q.click('#retry');assert.equal(await q.locator('.party').count(),0);await q.click('.now');assert.match(await q.innerText('#levels'),/Level 81/);assert.deepEqual(q.errors,[])
+}
+// The map and the levels after 80.
+const map=async()=>{
+ const done=[...Array(99).keys()],p=await open({level:99,top:99,done,stars:{98:3,97:2},balance:0,relax:true,stay:true})
+ await p.click('#levels');await p.waitForSelector('.now');await p.fits();await p.shot('map')
+ assert.ok(await p.locator('[data-level="100"]').isDisabled());assert.equal(await p.locator('[data-level="98"] small').innerText(),'★★★')
+ const r=await p.evaluate(()=>{const l=document.querySelector('.levels'),n=[...document.querySelectorAll('.trail [data-level]')].map(e=>{const b=e.getBoundingClientRect();return [b.left,b.top,b.right,b.bottom]}),h=document.querySelector('.now').getBoundingClientRect();return {wide:l.scrollWidth-l.clientWidth,n,h:[h.top,h.bottom]}})
+ assert.ok(r.wide<=0,'map scrolls sideways');assert.ok(r.h[0]>=0&&r.h[1]<=height,'current level is off screen')
+ for(const [i,b] of r.n.entries()){assert.ok(b[0]>=0&&b[2]<=width,'node leaves the map');const a=r.n[i-1];assert.ok(!a||b[3]<=a[1]||b[0]>=a[2]||b[2]<=a[0],'nodes overlap')}
+ await p.click('#older');assert.equal(await p.locator('[data-level="0"]').count(),1);await p.shot('map-start');await p.click('#return');await p.click('#levels')
+ // Level 100: no mistakes, three stars, and the chapter gift.
+ await p.click('.now');await p.click('#go');await p.ready();await p.serve();await p.waitForSelector('.stars');await p.fits();await p.shot('stars')
+ assert.equal(await p.locator('.stars i:not(.off)').count(),3);assert.match(await p.innerText('.inner'),/Hadiah bab/)
+ let s=await p.saved();assert.deepEqual([s.top,s.stars[99]],[100,3]);assert.ok(s.balance>=18)
+ // Coming back pays nothing; a hint costs a star, but the best stays.
+ await p.click('#retry');await p.ready();await p.click('#hint');await p.serve();await p.waitForSelector('.stars');assert.equal(await p.locator('.stars i:not(.off)').count(),2)
+ const again=await p.saved();assert.deepEqual([again.balance,again.stars[99],again.top],[s.balance,3,100]);assert.deepEqual(p.errors,[])
+}
+const beyond=levels=>async()=>{
+ const p=await open({level:80,top:5000,relax:true})
+ for(const level of levels){
+  await p.evaluate(l=>localStorage.keburu=JSON.stringify({...JSON.parse(localStorage.keburu),level:l}),level);await p.reload();await p.click('#play')
+  await p.fits();await p.shot('far-'+(level+1)+'-order');await p.click('#go');await p.ready();await p.fits();await p.shot('far-'+(level+1))
+  const tile=await p.locator('[data-i="0"]').boundingBox();assert.ok(tile.width>=(height<400?38:44)&&tile.height>=(height<400?36:44),'tile '+[level+1,tile.width,tile.height])
+  // Recipe icons stay inside the order ticket.
+  assert.deepEqual(await p.evaluate(()=>{const t=document.querySelector('#target').getBoundingClientRect();return [...document.querySelectorAll('.target .tile')].filter(e=>{const b=e.getBoundingClientRect();return b.left<t.left-1||b.right>t.right+1||b.width<14}).length}),0,'recipe of level '+(level+1))
+  if(level===130){await p.tip('Resep berubah');await p.ready()}
+  await p.serve();if(level===101){await p.tip('Gelas kedua');await p.ready();await p.serve()}
+  await p.waitForSelector('.stars');assert.ok((await p.saved()).done.includes(level))
+ }
+ assert.deepEqual(p.errors,[])
+}
+const scenes={map,farA:beyond([80,90,101]),farB:beyond([110,120,130]),farC:beyond([140,151,1100]),twoCups,changes,endless,edges,habits,titleScreen,tutorial,extras,ending}
+const queue=(process.argv[5]||process.env.SCENES)?.split(',')||Object.keys(scenes)
 // Three pages at a time keep the clock honest on slower machines.
 try{await Promise.all([1,2,3].map(async()=>{while(queue.length)await scenes[queue.shift()]()}));console.log('OK: two cups, changed order, endless',width)}finally{await browser.close()}

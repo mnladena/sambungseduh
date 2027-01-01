@@ -1,5 +1,5 @@
 # Renders the cafe as the barista sees it: seats, windows and the door behind the customer.
-# blender -b --factory-startup -P tools/kedai.py -- <output.png> [percent] [samples] [pagi|senja|malam]
+# blender -b --factory-startup -P tools/kedai.py -- <output.png> [percent] [samples] [pagi|senja|hujan|malam]
 import bpy, math, random, sys
 from mathutils import Vector
 args = sys.argv[sys.argv.index('--') + 1:]
@@ -8,6 +8,7 @@ out, percent, samples, mood = args[0], int(args[1]), int(args[2]), (args + ['pag
 skyc, skyg, gardeng, sunc, suns, fill, worldc, worlds, lampw = {
     'pagi': ('ffe9b8', 1.0, .2, (1, .82, .55), 5.5, 1.1, (1, .8, .64), .5, 26),
     'senja': ('ff8a5c', 1.0, .1, (1, .45, .2), 5.5, .42, (1, .5, .42), .33, 95),
+    'hujan': ('a9bcc4', .8, .07, (.75, .85, 1), .5, .5, (.8, .88, 1), .34, 85),
     'malam': ('27376f', .8, .03, (.45, .6, 1), .7, .34, (.55, .55, 1), .2, 115)}[mood]
 random.seed(7)
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -241,6 +242,13 @@ if mood == 'malam':
     star = mat('star', 'fff3c4', glow=3)
     for i in range(70): ball(star, (random.uniform(-9, 9), 15.5, random.uniform(2.6, 5.5)), random.uniform(.012, .03))
     ball(star, (-5.1, 15, 4.1), .33)
+# Rain on the panes: short streaks and round drops
+if mood == 'hujan':
+    drop = mat('drop', 'dfeaf0', .15, glow=.35)
+    for x, z, w, h in (holes[0], (dx, 1.0, .95, 1.6), *holes[2:]):
+        for i in range(60):
+            px, pz = x + random.uniform(-w / 2 + .08, w / 2 - .08), z + random.uniform(.1, h * .8); long = random.random() < .6
+            ball(drop, (px, WALL + .07, pz), (.006, .006, random.uniform(.05, .13)) if long else (.016, .008, .02))
 # Pictures
 def frame(x, z, w, h, m, art):
     box(m, (x, WALL - .04, z), (w, .07, h), .025); box(cream, (x, WALL - .085, z), (w - .1, .02, h - .1), .005)
