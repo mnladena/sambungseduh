@@ -1,5 +1,5 @@
 import {createLevel,createEndless,nextCup,twistState,applyTwist,covered,startRound,tick,submit,reward,extend,matches} from './puzzle.mjs'
-import {createGlass,showGuest,pose as strike} from './customer.mjs'
+import {createGlass,showGuest} from './customer.mjs'
 import {play,renderMusic} from './sound.mjs'
 import {glove,raiseGlove} from './cursor.mjs'
 import {createSparks} from './sparks.mjs'
@@ -27,7 +27,7 @@ let saved={}
 try{saved=JSON.parse(localStorage.keburu||'{}')}catch{}
 let level=saved.level??0,muted=!!saved.muted,quiet=saved.quiet??muted,relax=!!saved.relax,reduced=saved.reduced??matchMedia('(prefers-reduced-motion: reduce)').matches
 let balance=saved.balance||0,combo=saved.combo||0,record=saved.record||{score:0,served:0},done=new Set(saved.done),best=saved.best||{}
-let waitingSince=0,pausedAt=0,context,scene,paintGlass,pose='order',round,initial,active=null,endless=null,usual=saved.usual,shut=false,back,parade,hold,wantPause=false,lastPoint,bounds,emit,path=[],solved=[],music,timer,delay,feedback,guestId
+let waitingSince=0,pausedAt=0,context,scene,paintGlass,pose='order',round,initial,active=null,endless=null,usual=saved.usual,shut=false,back,hold,wantPause=false,lastPoint,bounds,emit,path=[],solved=[],music,timer,delay,feedback,guestId
 function save(){
  try{localStorage.keburu=JSON.stringify({level,muted,quiet,relax,reduced,balance,combo,record,usual,done:[...done],best})}catch{}
 }
@@ -128,28 +128,25 @@ function modeButton(time){
  return `<button id="mode" aria-label="Ganti batas waktu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><circle cx="12" cy="13" r="9"/><path d="M12 13V7m-4-6h8"/></svg>${relax?'Santai':time}</button>`
 }
 function leaveHome(){
- clearInterval(parade);main.classList.remove('home')
+ main.classList.remove('home')
 }
 function home(){
  order(!initial);back=home
  main.classList.add('home')
- const chain=['coffee','milk','ice'].map((k,i)=>'<span class="tile '+k+'" style="--n:'+i+'"></span>').join('<i class="link"></i>')
- screenEl.innerHTML=`<section class="title"><h1 class="wordmark"><img src="assets/logo.png" alt="Sambung Seduh"></h1><p class="tagline">Puzzle racik kopi</p>
- <div class="crowd" aria-hidden="true">${[1,3,0,4,2].map((g,i)=>'<i data-guest="'+g+'" style="--n:'+i+'"></i>').join('')}</div>
- <div class="bar"><div class="chain" aria-hidden="true">${chain}<i class="link"></i>${drink('esKopiSusu')}</div>
+ const bulbs=Array.from({length:13},(_,i)=>{const x=i*100/12,y=12+46*Math.sin(Math.PI*(x%50)/50);return '<i style="left:'+x+'%;top:'+y+'%;--n:'+i%5+'"></i>'}).join('')
+ screenEl.innerHTML=`<section class="title">
+ <div class="sun" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+ <div class="lights" aria-hidden="true"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M0 12Q25 104 50 12Q75 104 100 12"/></svg>${bulbs}</div>
+ <div class="table" aria-hidden="true"></div>
+ <div class="brew" aria-hidden="true">
+  <div class="steam"><i></i><i></i><i></i></div><img class="mug" src="assets/mug.webp" alt="">
+  <svg class="thread" viewBox="0 0 100 94"><path d="M-7 30C-9 6 2-9 20-9S62-20 82-7S82 17 68 21"/><path class="tip" d="M72 15l-5.500 6.200 8 2"/></svg>
+  <span class="tile float coffee"></span><span class="tile float milk"></span><span class="tile float ice"></span>
+  <span class="tile crumb coffee"></span><span class="tile crumb chocolate"></span>
+ </div>
+ <div class="side"><h1 class="wordmark"><img src="assets/logo.png" alt="Sambung Seduh"></h1><p class="tagline">Puzzle racik kopi</p>
  <button id="play" class="primary">${done.size||level?'Lanjut · Level '+(level+1):'Mulai'}</button>
  <div class="more"><button id="endless">∞ Endless</button><button id="levels">Pilih level</button></div></div></section>`
- const crowd=[...document.querySelectorAll('.crowd i')]
- crowd.forEach(el=>strike(el,+el.dataset.guest,0))
- // Guests take turns smiling. Hands stay where they are.
- let last
- parade=setInterval(()=>{
-  if(reduced||document.hidden)return
-  if(last)strike(last,+last.dataset.guest,0)
-  const others=crowd.filter(el=>el!==last)
-  last=others[Math.floor(Math.random()*others.length)]
-  strike(last,+last.dataset.guest,1)
- },1500)
  $('play').onclick=()=>order(false)
  $('endless').onclick=endlessCard
  $('levels').onclick=menu

@@ -93,9 +93,9 @@ const habits=async()=>{
 }
 const titleScreen=async()=>{
  const p=await open({level:0,stay:true});await p.waitForTimeout(1300);await p.shot('title')
- const boxes=await p.evaluate(()=>['.wordmark','.tagline','#play','#endless','#levels','.chain','#tools'].map(q=>{const b=document.querySelector(q).getBoundingClientRect();return [q,b.left,b.top,b.right,b.bottom]}))
+ const boxes=await p.evaluate(()=>['.wordmark','.tagline','#play','#endless','#levels','.mug','.float.coffee','.float.milk','.float.ice','#tools'].map(q=>{const b=document.querySelector(q).getBoundingClientRect();return [q,b.left,b.top,b.right,b.bottom]}))
  for(const [q,l,t,r,b] of boxes)assert.ok(l>=0&&t>=0&&r<=width&&b<=height,q+' leaves the screen: '+[l,t,r,b])
- for(const a of boxes)for(const z of boxes)if(a[0]<z[0]&&![a[0],z[0]].every(q=>/wordmark|tagline/.test(q)))assert.ok(a[3]<=z[1]+1||z[3]<=a[1]+1||a[4]<=z[2]+1||z[4]<=a[2]+1,a[0]+' overlaps '+z[0])
+ for(const a of boxes)for(const z of boxes)if(a[0]<z[0]&&![a[0],z[0]].every(q=>/wordmark|tagline/.test(q))&&![a[0],z[0]].every(q=>/mug|float/.test(q)))assert.ok(a[3]<=z[1]+1||z[3]<=a[1]+1||a[4]<=z[2]+1||z[4]<=a[2]+1,a[0]+' overlaps '+z[0])
  await p.click('#endless');await p.click('#return');assert.equal(await p.locator('.title').count(),1)
  await p.click('#levels');await p.click('#return');await p.click('#play');assert.equal(await p.locator('.home').count(),0)
  await p.shot('first-order');await p.click('#logo');assert.equal(await p.locator('.title').count(),1);assert.deepEqual(p.errors,[])

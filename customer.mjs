@@ -69,7 +69,7 @@ function attachLids(guest,id,column){
 }
 
 // Poses: 0 waiting, 1 happy, 2 worried.
-export function pose(guest,id,column){
+function pose(guest,id,column){
  const [w,h,width,height,y,columns]=rows[id]
  guest.style.backgroundImage='url(assets/'+(id<3?'pelanggan':'tetangga')+'.png)'
  guest.style.aspectRatio=width+'/'+height
