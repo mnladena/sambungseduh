@@ -17,12 +17,17 @@ const eyes=[
 ]
 const smiles=[[204,232,46,34],[206,250,47,33],[208,221,46,34],[236,272,61,40],[236,292,50,36]]
 const blush=[[34,70,52],[32,72,56],[32,73,51],[34,69,50],[34,68,54]]
+const necks=[67,67,65,64,66]
 const worriedOffset=[[0,5],[0,7],[0,3],[1,0],[0,0]]
 let blinkTimer,blinkAnim
 function attachLids(guest,id,column){
  clearTimeout(blinkTimer)
  blinkAnim?.cancel()
  guest.replaceChildren()
+ // Head, body and hands are the same picture behind different masks, so each can move a little.
+ const part=name=>{const el=document.createElement('span');el.className='part '+name;guest.append(el);return el}
+ guest.style.setProperty('--neck',necks[id]+'%')
+ part('body');const head=part('head');part('palm-left');part('palm-right')
  const [left,right,topCheek]=blush[id]
  guest.style.setProperty('--left',left+'%')
  guest.style.setProperty('--right',right+'%')
@@ -37,13 +42,13 @@ function attachLids(guest,id,column){
  ).join(',')
  lids.style.maskImage=mask
  lids.style.backgroundPositionX=100*columns[1]/(rows[id][0]-width)+'%'
- guest.append(lids)
+ head.append(lids)
  if(column===0){
   const [x,y,rx,ry]=smiles[id]
   const smile=lids.cloneNode()
   smile.className='smile'
   smile.style.maskImage='radial-gradient(ellipse '+100*rx/width+'% '+100*ry/height+'% at '+100*x/width+'% '+100*y/height+'%, black 82%, transparent 100%)'
-  guest.append(smile)
+  head.append(smile)
  }
  const top=100*(eyes[id][1][1]+dy-36)/height
  const bottom=100*(eyes[id][0][1]+dy+36)/height
@@ -69,9 +74,9 @@ function attachLids(guest,id,column){
 }
 
 // Poses: 0 waiting, 1 happy, 2 worried.
-function pose(guest,id,column){
+export function pose(guest,id,column){
  const [w,h,width,height,y,columns]=rows[id]
- guest.style.backgroundImage='url(assets/'+(id<3?'pelanggan':'tetangga')+'.png)'
+ guest.style.backgroundImage='url(assets/'+(id<3?'pelanggan':'tetangga')+'.webp)'
  guest.style.aspectRatio=width+'/'+height
  guest.style.backgroundSize=(100*w/width)+'% '+(100*h/height)+'%'
  guest.style.backgroundPosition=(100*columns[column]/(w-width))+'% '+(100*y/(h-height))+'%'

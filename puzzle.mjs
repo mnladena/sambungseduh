@@ -4,7 +4,10 @@ export const recipes = {
   esKopiSusu: ['coffee', 'milk', 'ice'],
   moka: ['coffee', 'chocolate', 'milk', 'ice'],
   aren: ['palm', 'coffee', 'milk', 'ice'],
-  pekat: ['coffee', 'coffee', 'milk', 'ice']
+  pekat: ['coffee', 'coffee', 'milk', 'ice'],
+  arenMoka: ['palm', 'coffee', 'chocolate', 'milk', 'ice'],
+  stroberiMoka: ['berry', 'chocolate', 'coffee', 'milk', 'ice'],
+  pekatAren: ['coffee', 'coffee', 'palm', 'milk', 'ice']
 }
 const ids = Array.from({length: 12}, (_, i) => i)
 const near = (a, b) => Math.abs(a % 3 - b % 3)
@@ -26,13 +29,13 @@ export function matches(board, recipe, path) {
 }
 
 export function makeBoard(recipe, pool = ['coffee','milk','ice'], rng = Math.random) {
-  if (recipe.length < 2 || recipe.length > 4 || !pool.length)
+  if (recipe.length < 2 || recipe.length > 5 || !pool.length)
     throw new RangeError('Periksa panjang resep dan daftar bahan')
   const pick = list => list[Math.floor(rng() * list.length)]
   let route = [pick(ids)]
   while (route.length < recipe.length) {
     const next = ids.filter(id => !route.includes(id) && near(route.at(-1), id))
-    if (!next.length) { route = [0,1,4,5].slice(0, recipe.length); break }
+    if (!next.length) { route = [0,1,4,5,8].slice(0, recipe.length); break }
     route.push(pick(next))
   }
   const board = ids.map(() => pick(pool))
@@ -60,29 +63,35 @@ export const tutorial = {
  route: [0,1,4]
 }
 const basic=['coffee','milk','ice'],all=[...basic,'berry','chocolate','palm']
-const short=['esKopiSusu','kopiSusu','esKopi'],long=['moka','aren','pekat']
+const short=['esKopiSusu','kopiSusu','esKopi'],long=['moka','aren','pekat'],big=['arenMoka','stroberiMoka','pekatAren']
 
-// Finds any valid route, or null.
-export function solve(board,recipe){
- const walk=path=>{
-  if(path.length===recipe.length)return path
-  for(const id of ids){
-   if(board[id]!==recipe[path.length]||path.includes(id)||(path.length&&!near(path.at(-1),id)))continue
-   const found=walk([...path,id])
-   if(found)return found
-  }
-  return null
+// Every valid route.
+export function routes(board,recipe,path=[]){
+ if(path.length===recipe.length)return [path]
+ return ids.filter(id=>board[id]===recipe[path.length]&&!path.includes(id)&&(!path.length||near(path.at(-1),id)))
+  .flatMap(id=>routes(board,recipe,[...path,id]))
+}
+export const solve=(board,recipe)=>routes(board,recipe)[0]||null
+// Keeps the trickiest of 30 boards: the fewest ways through. Holes never sit on the known route.
+function hardBoard(recipe,pool,holes,rng){
+ let best
+ for(let n=0;n<30;n++){
+  const {board,route}=makeBoard(recipe,pool,rng),free=ids.filter(id=>!route.includes(id))
+  for(let k=0;k<holes;k++)board[free.splice(Math.floor(rng()*free.length),1)[0]]='hole'
+  const ways=routes(board,recipe).length
+  if(!best||ways<best.ways)best={board,route,ways}
  }
- return walk([])
+ return best
 }
 // One habit per customer, in the order they visit.
 export const traits=['pelupa','buru','perfeksionis','langganan','sultan']
-function order({key,secondKey,pool,seconds,twist=null,layout,trait=null,usual},rng){
+function order({key,secondKey,pool,seconds,twist=null,layout,trait=null,usual,holes=0,hard=false},rng){
  let hide=trait==='pelupa'?'forget':null
  if(trait==='buru')seconds=Math.max(15,seconds-5)
  if(trait==='langganan'&&recipes[usual]){key=usual;hide='usual'}
  if(trait==='sultan'&&!secondKey){secondKey=short[Math.floor(rng()*3)];seconds=Math.max(25,seconds)}
- const {board,route}=layout||makeBoard(recipes[key],pool,rng)
+ if(recipes[key].length>4)seconds=Math.max(25,seconds)
+ const {board,route}=layout||(hard?hardBoard(recipes[key],pool,holes,rng):makeBoard(recipes[key],pool,rng))
  return {key,recipe:recipes[key],board:board.slice(),route:route.slice(),pool,seconds,twist,trait,hide,
   second:secondKey?{key:secondKey,recipe:recipes[secondKey]}:null}
 }
@@ -92,6 +101,8 @@ export function createLevel(level,rng=Math.random,usual){
  const pool=level<10?basic:all,habit=traits[level%5]
  // A regular orders one drink, so two-cup levels leave that habit out.
  const trait=(level>=10&&level<20)||(level>=40&&habit!=='langganan')?habit:null
+ // Long recipes, then boards with holes, then both with a demanding customer.
+ if(level>=50)return order({key:big[level%3],pool,seconds:30,hard:true,holes:level<60?0:level<70?2:3,trait:level>=70&&level%5<3?habit:null},rng)
  if(level>=30)return order({key:short[level%3],secondKey:level<40?short[(level+1)%3]:long[level%3],pool,seconds:25,trait},rng)
  const key=['esKopiSusu','kopiSusu','esKopi','esKopiSusu','esKopiSusu'][level]||['moka','aren','pekat','esKopiSusu'][(level-5)%4]
  return order({key,pool,trait,usual,seconds:level<5?30:level<10?25:20,
@@ -106,7 +117,14 @@ export function createEndless(served,rng=Math.random,usual,guest=served%5){
   const key=pick(['esKopiSusu',...long])
   return order({key,pool,seconds:time(20),twist:twistFor(key,rng()<.5)},rng)
  }
- return order({key:pick(served<3?short:[...short,...long]),pool,seconds:time(15),trait:served>=11&&rng()<.6?traits[guest]:null,usual},rng)
+ const hard=served>=14&&rng()<.4
+ return order({key:pick(served<3?short:hard?big:[...short,...long]),hard,holes:hard&&served>=18?2:0,pool,seconds:time(15),trait:served>=11&&rng()<.6?traits[guest]:null,usual},rng)
+}
+// The same board for everyone on the same date (YYYY-MM-DD).
+export function createDaily(date){
+ let seed=[...date].reduce((n,c)=>Math.imul(n^c.charCodeAt(),16777619),2166136261)
+ const rng=()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296}
+ return {...order({key:big[Math.floor(rng()*3)],pool:all,seconds:40,hard:true,holes:2},rng),daily:date}
 }
 export function startRound(initial,now,relax=false){
  return {...initial,board:initial.board.slice(),phase:'playing',ms:initial.seconds*1000,played:0,peek:initial.hide==='forget'?3000:0,last:now,relax,
@@ -174,9 +192,9 @@ export function applyTwist(round){
 }
 
 // Combo counts orders served in a row without a mistake. From the second on, each adds 20 points (80 at most),
-// and from the third on, one extra coin. Replaying a board already served changes neither combo nor coins.
+// and from the third on, one extra coin. Playing against the clock adds a coin as well. Replaying a board already served changes neither combo nor coins.
 export function reward(round,combo,replay=false){
  if(replay)return {...round,combo,bonus:0,tip:0}
  const streak=round.mistakes?0:combo+1,bonus=20*Math.min(4,Math.max(0,streak-1))
- return {...round,combo:streak,bonus,score:round.score+bonus,tip:round.tip+(streak>=3?1:0)}
+ return {...round,combo:streak,bonus,score:round.score+bonus,tip:round.tip+(streak>=3?1:0)+(round.relax?0:1)}
 }

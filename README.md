@@ -8,7 +8,9 @@ Buka index.html di Chrome, lalu tekan Mulai. Untuk versi ZIP, ekstrak seluruh is
 
 ## Cara bermain
 
-Pemain baru langsung mendapat latihan singkat tanpa batas waktu. Latihan bisa dilewati dan diulang lewat tombol Cara main di layar judul. Latihan tidak memberi koin dan tidak memengaruhi combo.
+Mode awal adalah Santai, tanpa batas waktu. Ketuk tombol Santai di kartu pesanan untuk tantangan waktu dengan tambahan 1 koin per pesanan.
+
+Pemain baru langsung mendapat latihan singkat. Latihan bisa dilewati dan diulang lewat tombol Cara main di layar judul. Latihan tidak memberi koin dan tidak memengaruhi combo.
 
 Usap petak dengan satu jari atau tahan tombol kiri mouse. Ikuti urutan ikon dari kiri ke kanan. Hanya petak yang berbagi sisi yang dapat disambung. Kembali satu petak untuk membatalkan langkah terakhir. Ikuti nomor dan panah di antara petak. Lepas saat tepi petak berubah menjadi emas.
 
@@ -16,10 +18,13 @@ Pada level 1, mulai di kiri atas, geser ke kanan satu petak lalu turun satu peta
 
 ## Proyek
 
-- puzzle.mjs berisi generator papan, validasi, timer dan skor. Level 1 menggunakan papan tetap. Level 2–5 memperkenalkan tiga resep awal. Level 6–20 memakai resep lanjutan dan mulai level 11 ada pengecoh tambahan. Level 21–30 berisi pesanan yang berubah, level 31–50 dua gelas dengan satu waktu. Batas waktu: 30 detik (1–5), 25 (6–10), 20 (11–30), 25 (31–50).
+- puzzle.mjs berisi generator papan, validasi, timer dan skor. Level 1 menggunakan papan tetap. Level 2–5 memperkenalkan tiga resep awal. Level 6–20 memakai resep lanjutan dan mulai level 11 ada pengecoh tambahan. Level 21–30 berisi pesanan yang berubah, level 31–50 dua gelas dengan satu waktu. Level 51–60 memakai resep lima bahan, level 61–70 menambah petak kosong yang tidak bisa dilewati, level 71–80 menggabungkan keduanya dengan sifat pelanggan. Batas waktu: 30 detik (1–5), 25 (6–10), 20 (11–30), 25 (31–50), 30 (51–80).
 - game.js mengatur interaksi, gesture, UI, hasil dan progres lokal. Penyimpanan memakai kunci keburu. Data versi lama tidak dihapus.
 - customer.mjs mengatur ekspresi Laras, Dimas, Nisa, Pak Joko, dan Bu Sari serta merender gelas dengan Phaser 3. Ilustrasi enam menu ada di assets/menu.png. Versi ini memakai karakter clay, menggantikan rencana sprite Rubber Hose.
 - index.html dan style.css memuat tata letak responsif, wajah pelanggan, dan papan.
+- kedai.mjs berisi barang di Hias kedai serta cerita pelanggan. Cerita terbuka setelah 2, 5, dan 9 pesanan per pelanggan.
+- Pesanan Hari Ini: satu papan yang sama untuk semua orang pada tanggal yang sama, hadiah 5 koin sekali sehari.
+- tools/kedai.py merender latar kedai dari sudut pandang barista (pagi, senja, malam) dan tools/hiasan.py merender pajangan meja, keduanya dengan Blender 5.
 - cursor.mjs menampilkan kursor sarung tangan clay (assets/sarung.png) beserta efek arah, klik, usap, lepas dan match. Hanya muncul untuk mouse.
 - sparks.mjs menggambar semua partikel di satu kanvas.
 - Combo: pesanan berturut-turut tanpa salah. Mulai combo ke-2 ada bonus 20 poin per tingkat, maksimal 80. Mulai combo ke-3 tip bertambah 1 koin. Salah, waktu habis, atau keluar di tengah ronde memutus combo. Main ulang papan yang sudah selesai hanya menghitung rekor. Mode Santai tidak memberi bonus waktu.

@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {recipes,makeBoard,tutorial,extend,matches,release,createLevel,startRound,submit,reward,solve,nextCup,covered,twistState,applyTwist,createEndless,tick} from '../puzzle.mjs'
+import {recipes,makeBoard,tutorial,extend,matches,release,createLevel,startRound,submit,reward,solve,nextCup,covered,twistState,applyTwist,createEndless,createDaily,routes,tick} from '../puzzle.mjs'
 const fresh=()=>startRound(createLevel(0),0)
-test('6 recipes, 1000 boards each',()=>{
+test('9 recipes, 1000 boards each',()=>{
  for(const recipe of Object.values(recipes)){
   for(let n=0;n<1000;n++){
    const {board,route}=makeBoard(recipe)
@@ -11,7 +11,7 @@ test('6 recipes, 1000 boards each',()=>{
  }
 })
 test('all levels, tutorial and retry',()=>{
- for(let n=0;n<30;n++){
+ for(let n=0;n<80;n++){
   const level=createLevel(n)
   assert.ok(matches(level.board,level.recipe,level.route))
   const round=startRound(level,10)
@@ -61,9 +61,10 @@ test('relaxed mode earns no time bonus',()=>{
 })
 test('combo grows, caps, breaks on a mistake, and ignores replays',()=>{
  const clean={score:200,tip:3,mistakes:0},got=c=>{const r=reward(clean,c);return [r.combo,r.bonus,r.score,r.tip]}
- assert.deepEqual([0,1,2,4,9].map(got),[[1,0,200,3],[2,20,220,3],[3,40,240,4],[5,80,280,4],[10,80,280,4]])
+ assert.deepEqual([0,1,2,4,9].map(got),[[1,0,200,4],[2,20,220,4],[3,40,240,5],[5,80,280,5],[10,80,280,5]])
  const bad=reward({score:190,tip:1,mistakes:1},6)
- assert.deepEqual([bad.combo,bad.bonus,bad.score,bad.tip],[0,0,190,1])
+ assert.deepEqual([bad.combo,bad.bonus,bad.score,bad.tip],[0,0,190,2])
+ assert.equal(reward({...clean,relax:true},0).tip,3)
  const again=reward(clean,6,true)
  assert.deepEqual([again.combo,again.bonus,again.score,again.tip],[6,0,200,0])
 })
@@ -120,4 +121,18 @@ test('customer habits',()=>{
  for(const none of [undefined,'hapus'])assert.equal(covered(begin(13,none)),false)
  const sultan=at(14);assert.ok(sultan.second&&sultan.seconds===25)
  assert.ok([...Array(10).keys(),...Array.from({length:20},(_,i)=>20+i)].every(l=>!at(l).trait))
+})
+test('long recipes and holes: always solvable, holes never on the route',()=>{
+ for(let level=50;level<80;level++)for(let n=0;n<40;n++){
+  const o=createLevel(level),holes=o.board.filter(k=>k==='hole').length
+  assert.equal(o.recipe.length,5);assert.equal(holes,level<60?0:level<70?2:3);assert.ok(o.seconds>=25&&!o.second&&!o.twist)
+  assert.ok(matches(o.board,o.recipe,o.route));assert.ok(routes(o.board,o.recipe).every(r=>matches(o.board,o.recipe,r)))
+ }
+ const ways=l=>{let n=0;for(let k=0;k<60;k++){const o=createLevel(l);n+=routes(o.board,o.recipe).length}return n/60}
+ assert.ok(ways(60)<1.2,'hard boards have about one way through')
+})
+test('daily order: same for everyone on a date, different on the next',()=>{
+ assert.deepEqual(createDaily('2027-01-01'),createDaily('2027-01-01'));const seen=new Set()
+ for(let d=1;d<29;d++){const o=createDaily('2027-02-'+String(d).padStart(2,'0'));assert.ok(solve(o.board,o.recipe));seen.add(o.board.join())}
+ assert.equal(seen.size,28)
 })

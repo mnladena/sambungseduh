@@ -9,7 +9,7 @@ button{color:inherit;font:inherit;border:0;padding:0;background:linear-gradient(
 button:active{transform:scale(.95)}
 button:focus-visible{outline:4px solid #ffba19;outline-offset:4px}
 @media(hover:hover){button:hover{filter:brightness(1.055);transform:translateY(-2px)}}
-.drink{width:117%;margin-left:-9%;aspect-ratio:1;background-image:url(assets/menu.png);background-size:300% 200%;background-position:var(--x) var(--y);filter:drop-shadow(0 .6cqw .4cqw #6d362b40)}
+.drink{width:117%;margin-left:-9%;aspect-ratio:1;background-image:url(assets/menu.webp);background-size:300% 300%;background-position:var(--x) var(--y);filter:drop-shadow(0 .6cqw .4cqw #6d362b40)}
 .recipe{display:flex;align-items:center;justify-content:space-between;gap:1.2cqw;font-size:5cqw}
 /* The atlas contains only ingredients. The raised tile and its rim stay separate. */
 .tile{
@@ -21,7 +21,7 @@ button:focus-visible{outline:4px solid #ffba19;outline-offset:4px}
 }
 .tile:before{
  content:'';position:absolute;top:48%;left:50%;translate:-50% -50%;
- height:var(--size,89%);aspect-ratio:1;background:url(assets/bahan-kecil.png) var(--pos) / 300% 200% no-repeat
+ height:var(--size,89%);aspect-ratio:1;background:url(assets/bahan-kecil.webp) var(--pos) / 300% 200% no-repeat
 }
 .coffee{--pos:0% 0%;--size:93%}
 .milk{--pos:50% 0%;--size:92%}
@@ -50,7 +50,7 @@ dialog::backdrop{background:#42132870;backdrop-filter:blur(4px)}
 .drink{clip-path:inset(0 0 2.5%)}
 
 main{background:#dd9064}
-#cafe{position:absolute;inset:0;background:url(assets/warung.png) center/100% 100%}
+#cafe{position:absolute;inset:0;background:url(assets/warung.webp) center/100% 100%}
 #counter{position:absolute;height:min(64%,44vw);bottom:17%;left:26%;transform:translateX(-50%);aspect-ratio:1}
 #counter:before{content:'';position:absolute;inset:94% 7% -3%;background:radial-gradient(ellipse,#6e2c18af,transparent 70%)}
 #guest{position:absolute;height:100%;bottom:0;left:50%;translate:-50%;background-repeat:no-repeat;transform-origin:center bottom}
@@ -151,13 +151,13 @@ h1{font-size:7cqw;line-height:1.03;font-weight:1000;letter-spacing:-.04em;text-s
 @media(max-aspect-ratio:6/5){.ticket{width:min(92vw,48dvh)}main:not(.active) #counter{bottom:17%}}
 /* The hands stay planted. Only the face and small reactions animate. */
 .lids,.smile{position:absolute;inset:0;opacity:0;background-image:inherit;background-size:inherit;background-position-y:inherit;background-repeat:no-repeat;pointer-events:none}
-#guest:after{
+.head:after{
  content:'';position:absolute;inset:0;pointer-events:none;
  background:radial-gradient(ellipse 8.5% 5.5% at var(--left) var(--cheek),#ff775f8c,transparent),radial-gradient(ellipse 8.5% 5.5% at var(--right) var(--cheek),#ff775f8c,transparent);
  opacity:0;transition:opacity .4s
 }
-[data-state=wait] #guest:after{animation:rosy 6s ease-in-out infinite}
-#counter.ready #guest:after,[data-state=happy] #guest:after{animation:none;opacity:1}
+[data-state=wait] .head:after{animation:rosy 6s ease-in-out infinite}
+#counter.ready .head:after,[data-state=happy] .head:after{animation:none;opacity:1}
 @keyframes rosy{0%,100%{opacity:.08}54%{opacity:.65}}
 .reaction{position:absolute;right:1%;top:14%;display:flex;gap:.24em;font-size:clamp(20px,min(4vw,5vh),48px);pointer-events:none;filter:drop-shadow(0 2px 2px #80351d55)}
 .reaction i{display:none}
@@ -453,3 +453,87 @@ main:not(.reduced,.paused) .ghost{animation:show 2.6s ease-in-out infinite}
 @keyframes show{0%{opacity:0;transform:none}12%,20%{opacity:1;transform:none}42%{transform:translateX(100%)}64%,82%{opacity:1;transform:translate(100%,100%)}94%,100%{opacity:0;transform:translate(100%,100%)}}
 .rules{margin:3.5cqw auto 0;padding:0;width:max-content;max-width:100%;list-style:none;text-align:left;font-size:4cqw;line-height:1.5}
 .rules li:before{content:'✓';margin-right:.5em;color:#428964;font-weight:1000}
+/* Customer parts: one picture behind three masks. The head turns on the neck and the hands press the counter. */
+.part{position:absolute;inset:0;background:inherit;pointer-events:none}
+.body{mask-image:linear-gradient(transparent calc(var(--neck) - 6%),#000 calc(var(--neck) - 2%))}
+.head{mask-image:linear-gradient(#000 calc(var(--neck) - 1%),transparent calc(var(--neck) + 3%));transform-origin:50% var(--neck)}
+.palm-left{mask-image:radial-gradient(ellipse 15% 9% at 32% 94%,#000 60%,transparent);transform-origin:32% 100%}
+.palm-right{mask-image:radial-gradient(ellipse 15% 9% at 69% 94%,#000 60%,transparent);transform-origin:69% 100%}
+main:not(.paused,.reduced) .head{animation:sway 5.2s ease-in-out infinite}
+main:not(.paused,.reduced) [data-state=happy] .head{animation:cheer .5s ease-in-out 3}
+main:not(.paused,.reduced) :is([data-state=impatient],[data-state=timeout]) .head{animation:fret 1.1s ease-in-out infinite}
+main:not(.paused,.reduced) .palm-right{animation:tap 5.2s ease-in-out infinite}
+main:not(.paused,.reduced) [data-state=happy] :is(.palm-left,.palm-right),main:not(.paused,.reduced) [data-state=impatient] .palm-right{animation:tap .5s ease-in-out infinite}
+@keyframes sway{0%,100%{transform:rotate(-1.5deg)}50%{transform:rotate(1.7deg) translateY(-.5%)}}
+@keyframes cheer{50%{transform:translateY(-2%) rotate(2.4deg)}}
+@keyframes fret{0%,100%{transform:rotate(-1.1deg)}50%{transform:rotate(1.1deg)}}
+@keyframes tap{0%,72%,86%,100%{transform:none}79%,93%{transform:scaleY(1.09)}}
+/* Walking in from the door. The clip keeps the hands behind the bar until the customer stands there. */
+.enter{transform-origin:50% 100%;animation:walkin 1.25s cubic-bezier(.35,.1,.4,1)}
+.enter #guest{animation:step .25s ease-in-out 4 alternate}
+.enter :is(#speech,.reaction){visibility:hidden}
+.enter:before{opacity:0}
+@keyframes walkin{
+ 0%{transform:translateX(-50%) translate(74%,4%) scale(.6);clip-path:inset(-60% -60% 14.2%);opacity:0}
+ 12%{opacity:1}
+ 82%{transform:translateX(-50%) translate(0,10%);clip-path:inset(-60% -60% 14.5%)}
+ 100%{transform:translateX(-50%);clip-path:inset(-60% -60% -5%)}
+}
+@keyframes step{to{transform:translateY(-2.5%) rotate(1.2deg)}}
+/* Decoration */
+#cafe[data-mood=senja]{background-image:url(assets/warung-senja.webp)}
+#cafe[data-mood=malam]{background-image:url(assets/warung-malam.webp)}
+#ornament{position:absolute;left:35%;bottom:1.5%;width:11%;pointer-events:none}
+#ornament.vas{width:9%;left:38%}
+#ornament.radio{width:9.5%;left:37.5%}
+.bendera i{width:clamp(20px,3.4vw,46px);aspect-ratio:.85;border-radius:0;clip-path:polygon(0 0,100% 0,50% 100%);box-shadow:none;background:linear-gradient(#fff3,#0001),#8fb58c}
+.bendera i:nth-of-type(3n+1){background:linear-gradient(#fff3,#0001),#f2c25d}
+.bendera i:nth-of-type(3n){background:linear-gradient(#fff3,#0001),#fbe9cd}
+#wall .lights{height:min(17%,110px)}
+.goods,.tales{max-height:min(66cqw,46dvh);overflow-y:auto;margin:2cqw 0 3cqw;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#c98a5c transparent;text-align:left}
+.goods h2,.tales h2{font-size:max(13px,3.5cqw);color:#9c5934;margin:1.4cqw 0 1cqw}
+.goods div{display:flex;flex-wrap:wrap;gap:1.6cqw;padding:.4cqw .6cqw 1.4cqw}
+.goods button{flex:1 1 20%;min-height:48px;padding:.4em .5em .5em;border-radius:3cqw;font-size:max(12px,3.1cqw);line-height:1.15}
+.goods small{display:block;font-size:.88em;color:#a5663a}
+.goods [aria-pressed=true]{background:#488563;color:#fff6df}
+.goods [aria-pressed=true] small{color:#d5f0d4}
+.goods button:disabled{opacity:.55}
+.goods+#return,.tales+#return{margin:0}
+.tales article{display:flex;gap:2.5cqw;padding:2cqw;margin-bottom:1.6cqw;border-radius:3.5cqw;background:#e59d6130}
+.tales article>div:last-child{flex:1}
+.tales h2{margin:0}.tales small{color:#e0695a;letter-spacing:.08em}
+.tales p,.story{font-size:max(12px,3.1cqw);line-height:1.3;margin-top:.9cqw;color:#6d3c22}
+.tales .locked{opacity:.7}
+.face{flex:none;width:14cqw;height:14cqw;overflow:hidden;border-radius:50%;background:#f9d9ad}
+.face span{display:block;width:100%;background-repeat:no-repeat}
+.story{margin:2.5cqw 0 0;padding:2cqw 3cqw;border-radius:3cqw;background:#fff6e2;box-shadow:inset 0 0 0 2px #efc79a}
+.story cite{display:block;font-style:normal;color:#428964;margin-top:.4em}
+/* A hole in the tray: nothing to pick, nothing to cross. */
+.board .tile.hole{background:#4d241f;box-shadow:inset 0 1cqw 1.4cqw #220c0aa0,inset 0 -.4cqw .5cqw #a3644f50}
+.board .tile.hole:before{display:none}
+/* Title buttons in two rows of three */
+.more{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(6px,1.3dvh,12px);width:min(100%,430px)}
+.more button{padding:0 .5em;font-size:clamp(12.5px,2.3dvh,18px)}
+.more #today{background:#ffd0b5;color:#9a3f22}
+.more #stories{background:#f7dcd6;color:#8c3f3f}
+@media(max-aspect-ratio:6/5){
+ #ornament{left:1%;width:25%;bottom:9%}
+ #ornament.vas{left:1%;width:20%}
+ #ornament.radio{left:1%;width:22%}
+ .more{width:min(92vw,52dvh);bottom:3dvh}
+ .more button{min-height:44px;font-size:14.5px}
+ #play{bottom:calc(3dvh + 110px);min-height:54px}
+ #wall .lights{top:0;height:16%}
+}
+@media(min-aspect-ratio:121/100) and (max-height:540px){
+ .side{width:min(40vw,72dvh)}
+ .more{width:min(41vw,300px)}
+ .more button{min-height:34px;font-size:12px}
+ .goods,.tales{max-height:52dvh}
+}
+.shopping .card{animation:none}
+.meta button{white-space:nowrap}
+/* Five ingredients need the room the arrows take. */
+.target .recipe:has(:nth-child(9)){width:68%;gap:1.3cqw}
+.target .recipe:has(:nth-child(9))>span:not(.tile){display:none}
+.target strong:has(+.recipe :nth-child(9)){max-width:30%;font-size:.9em}

@@ -6,7 +6,7 @@ const browser=await chromium.launch({channel:'chrome'})
 const open=async state=>{
  const p=await browser.newPage({viewport:{width,height}})
  p.errors=[];p.on('pageerror',e=>p.errors.push(e.message));p.on('requestfailed',r=>p.errors.push(r.url()))
- await p.addInitScript(s=>{localStorage.keburu??=JSON.stringify(s)},{quiet:true,tutored:true,...state})
+ await p.addInitScript(s=>{localStorage.keburu??=JSON.stringify(s)},{quiet:true,tutored:true,relax:false,...state})
  await p.goto(new URL(process.env.GAME||'../dist/index.html',import.meta.url).href)
  if(!state.stay)await p.click('#play')
  p.shot=async n=>{if(!shots)return;await p.waitForTimeout(280);await p.screenshot({path:shots+'/mode-'+n+'-'+width+'.png'})}
@@ -24,6 +24,7 @@ const open=async state=>{
  }
  // Everything in the play view must stay on screen and apart.
  p.fits=async()=>{
+  await p.waitForSelector('#counter:not(.enter)')
   const r=await p.evaluate(()=>['#target','#board','#tip','.card'].flatMap(q=>[...document.querySelectorAll(q)].map(e=>{const b=e.getBoundingClientRect();return [q,b.left,b.top,b.right,b.bottom]})))
   for(const [q,l,t,rt,b] of r)assert.ok(l>=0&&t>=0&&rt<=width+1&&b<=height+1,q+' leaves the screen: '+[l,t,rt,b])
   const t=r.find(x=>x[0]==='#target'),b=r.find(x=>x[0]==='#board');if(t&&b)assert.ok(t[4]<=b[2]+1,'ticket overlaps board')
@@ -51,7 +52,7 @@ const twoCups=async()=>{
  assert.equal(a,z);await p.shot('two-fall');assert.equal((await p.saved()).balance??0,0)
  await p.ready();assert.equal(await p.locator('.fall').count(),0);await p.shot('two-second');assert.equal(await p.locator('.slip.finished').count(),1);await p.fits()
  await p.serve();await p.waitForSelector('#retry');await p.shot('two-result')
- const s=await p.saved();assert.equal(s.balance,6);assert.ok(s.best[42]>=180&&s.best[42]<=275,'score '+s.best[42]);assert.deepEqual(p.errors,[])
+ const s=await p.saved();assert.equal(s.balance,7);assert.ok(s.best[42]>=180&&s.best[42]<=275,'score '+s.best[42]);assert.deepEqual(p.errors,[])
 }
 const changes=async()=>{
  const p=await open({level:20,relax:true});await p.fits();await p.click('#go');await p.waitForTimeout(800)
@@ -72,9 +73,9 @@ const endless=async()=>{
  await p.tip('Pesanan baru');await p.ready();await p.click('#pause')
  assert.match(await p.innerText('#home'),/Selesai \(combo putus\)/);await p.click('#home')
  await p.fits();await p.shot('endless-result')
- const s=await p.saved();assert.equal(s.record.served,4);assert.ok(s.record.score>4*170+120);assert.equal(s.balance,3+3+4+4);assert.equal(s.combo,0);assert.deepEqual(s.done,[])
+ const s=await p.saved();assert.equal(s.record.served,4);assert.ok(s.record.score>4*170+120);assert.equal(s.balance,4+4+5+5);assert.equal(s.combo,0);assert.deepEqual(s.done,[])
  await p.click('#next');await p.click('#levels');await p.fits();await p.shot('levels')
- assert.equal(await p.locator('[data-level]').count(),50);await p.click('[data-level="49"]');assert.match(await p.innerText('#levels'),/50/)
+ assert.equal(await p.locator('[data-level]').count(),80);await p.click('[data-level="49"]');assert.match(await p.innerText('#levels'),/50/)
  assert.deepEqual(p.errors,[])
 }
 const edges=async()=>{
@@ -85,7 +86,7 @@ const edges=async()=>{
  await p.tip('Pesanan baru');await p.ready()
  await p.evaluate(()=>{const now=performance.now.bind(performance);performance.now=()=>now()+60000})
  await p.waitForSelector('#retry');assert.match(await p.innerText('.inner'),/Rekor baru/)
- const s=await p.saved();assert.deepEqual([s.record.served,s.combo,s.balance],[1,0,4])
+ const s=await p.saved();assert.deepEqual([s.record.served,s.combo,s.balance],[1,0,5])
  await p.click('#retry');await p.ready();assert.match(await p.innerText('#combo'),/Skor 0/);assert.deepEqual(p.errors,[])
 }
 const habits=async()=>{
@@ -107,15 +108,15 @@ const habits=async()=>{
 }
 const titleScreen=async()=>{
  const p=await open({level:0,stay:true});await p.waitForTimeout(1300);await p.shot('title')
- const boxes=await p.evaluate(()=>['.wordmark','.tagline','#play','#endless','#levels','#how','.mug','.float.coffee','.float.milk','.float.ice','#tools'].map(q=>{const b=document.querySelector(q).getBoundingClientRect();return [q,b.left,b.top,b.right,b.bottom]}))
+ const boxes=await p.evaluate(()=>['.wordmark','.tagline','#play','#today','#endless','#levels','#shop','#stories','#how','.mug','.float.coffee','.float.milk','.float.ice','#tools'].map(q=>{const b=document.querySelector(q).getBoundingClientRect();return [q,b.left,b.top,b.right,b.bottom]}))
  for(const [q,l,t,r,b] of boxes)assert.ok(l>=0&&t>=0&&r<=width&&b<=height,q+' leaves the screen: '+[l,t,r,b])
  for(const a of boxes)for(const z of boxes)if(a[0]<z[0]&&![a[0],z[0]].every(q=>/wordmark|tagline/.test(q))&&![a[0],z[0]].every(q=>/mug|float/.test(q)))assert.ok(a[3]<=z[1]+1||z[3]<=a[1]+1||a[4]<=z[2]+1||z[4]<=a[2]+1,a[0]+' overlaps '+z[0])
  await p.click('#endless');await p.click('#return');assert.equal(await p.locator('.title').count(),1)
- await p.click('#levels');await p.click('#return');await p.click('#play');assert.equal(await p.locator('.home').count(),0)
+ await p.click('#levels');await p.click('#return');await p.click('#play');assert.equal(await p.locator('#counter.enter').count(),1,'customer walks in');await p.waitForSelector('#counter:not(.enter)',{timeout:4000});assert.equal(await p.locator('.home').count(),0)
  await p.shot('first-order');await p.click('#logo');assert.equal(await p.locator('.title').count(),1);assert.deepEqual(p.errors,[])
 }
 const tutorial=async()=>{
- const p=await open({level:0,balance:7,combo:2,tutored:false}),same=async()=>{const s=await p.saved();assert.deepEqual([s.balance,s.combo,s.done??[],s.best??{},s.usual],[7,2,[],{},undefined])}
+ const p=await open({level:0,balance:7,combo:2,tutored:false,relax:undefined}),same=async()=>{const s=await p.saved();assert.deepEqual([s.balance,s.combo,s.done??[],s.best??{},s.usual],[7,2,[],{},undefined])}
  await p.waitForSelector('.coach');await p.fits();await p.shot('guide-recipe');await p.evaluate(()=>window.dispatchEvent(new Event('blur')))
  const apart=await p.evaluate(()=>{const b=document.querySelector('#board').getBoundingClientRect();return ['.coach p','#skip','#got'].every(q=>{const r=document.querySelector(q).getBoundingClientRect();return r.left>=b.left&&r.right<=b.right&&r.top>=b.top&&r.bottom<=b.bottom})});assert.ok(apart,'note leaves the board')
  const [clock,speech]=await p.evaluate(()=>['#clock','#target'].map(q=>{const b=document.querySelector(q).getBoundingClientRect();return [b.left,b.right,b.top,b.bottom]}));assert.ok(clock[0]>=0&&(clock[1]<=speech[0]||clock[3]<=speech[2]),'clock covers the recipe')
@@ -131,7 +132,26 @@ const tutorial=async()=>{
  await p.click('#logo');await p.click('#play');await p.click('#go');await p.serve();await p.waitForSelector('#next');assert.ok((await p.saved()).balance>7)
  await p.click('#next');await p.click('#logo');await p.click('#how');await p.click('#skip');assert.match(await p.innerText('#levels'),/Level 2/);assert.deepEqual(p.errors,[])
 }
-const scenes={twoCups,changes,endless,edges,habits,titleScreen,tutorial}
+const extras=async()=>{
+ const p=await open({level:60,balance:100,met:[1,0,0,0,0],stay:true}),box=q=>p.evaluate(q=>[...document.querySelectorAll(q)].map(e=>{const b=e.getBoundingClientRect();return [b.left,b.top,b.right,b.bottom]}),q)
+ // Shop: pay once, wear, survive a reload.
+ await p.click('#shop');await p.fits();for(const id of ['kucing','lampu'])await p.click('[data-item='+id+']')
+ let s=await p.saved();assert.equal(s.balance,15);assert.ok(await p.locator('[data-item=malam]').isDisabled());await p.shot('shop')
+ await p.click('[data-item=""][data-slot=meja]');assert.equal(await p.locator('#ornament').isVisible(),false);await p.click('[data-item=kucing]');assert.equal((await p.saved()).balance,15)
+ await p.reload();await p.click('#shop');assert.ok(await p.locator('#ornament').isVisible());assert.equal(await p.locator('#wall i').count(),13);await p.click('#return')
+ // Long recipe with holes; a swipe cannot enter one.
+ await p.click('#play');await p.fits();await p.shot('holes-order');await p.click('#go');await p.fits();assert.equal(await p.locator('.tile.hole').count(),2)
+ const [hole]=await box('.tile.hole');await p.mouse.move((hole[0]+hole[2])/2,(hole[1]+hole[3])/2);await p.mouse.down();assert.equal(await p.locator('.chosen').count(),0);await p.mouse.up()
+ await p.shot('holes-play');await p.serve()
+ // The second order from Laras opens the first story.
+ await p.waitForSelector('.story');await p.fits();await p.shot('story-result');await p.click('#logo');await p.click('#stories');await p.fits();assert.match(await p.innerText('.tales'),/Aku penulis/);await p.shot('stories');await p.click('#return')
+ // Daily order pays once a day and leaves the levels alone.
+ const before=await p.saved();await p.click('#today');await p.fits();await p.shot('daily-order');await p.click('#go');await p.fits();await p.serve();await p.waitForSelector('#next');await p.fits();await p.shot('daily-result')
+ s=await p.saved();assert.equal(s.daily.streak,1);assert.ok(s.balance>=before.balance+9);assert.deepEqual(s.done,before.done);assert.equal(s.level,before.level)
+ await p.click('#next');assert.match(await p.innerText('#today'),/✓/);await p.click('#today');await p.click('#go');await p.serve();await p.waitForSelector('#next');assert.equal((await p.saved()).balance,s.balance)
+ await p.click('#next');await p.click('#play');assert.match(await p.innerText('#levels'),/Level 61/);assert.deepEqual(p.errors,[])
+}
+const scenes={twoCups,changes,endless,edges,habits,titleScreen,tutorial,extras}
 const queue=process.env.SCENES?.split(',')||Object.keys(scenes)
 // Three pages at a time keep the clock honest on slower machines.
 try{await Promise.all([1,2,3].map(async()=>{while(queue.length)await scenes[queue.shift()]()}));console.log('OK: two cups, changed order, endless',width)}finally{await browser.close()}

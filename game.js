@@ -1,18 +1,19 @@
-import {createLevel,createEndless,nextCup,twistState,applyTwist,covered,startRound,tick,submit,reward,extend,matches} from './puzzle.mjs'
-import {createGlass,showGuest} from './customer.mjs'
+import {createLevel,createEndless,createDaily,nextCup,twistState,applyTwist,covered,startRound,tick,submit,reward,extend,matches} from './puzzle.mjs'
+import {createGlass,showGuest,pose as portrait} from './customer.mjs'
 import {play,renderMusic} from './sound.mjs'
 import {glove,raiseGlove} from './cursor.mjs'
 import {createSparks} from './sparks.mjs'
+import {shop,stories,milestones} from './kedai.mjs'
 const $=id=>document.getElementById(id)
 const screenEl=$('screen'),main=document.querySelector('main'),modal=document.querySelector('dialog')
-const ingredients={coffee:'Kopi',milk:'Susu',ice:'Es',berry:'Stroberi',chocolate:'Cokelat',palm:'Gula aren'}
-const names={esKopiSusu:'Es kopi susu',kopiSusu:'Kopi susu',esKopi:'Es kopi',moka:'Es moka',aren:'Es kopi gula aren',pekat:'Es kopi ekstra pekat'}
+const ingredients={coffee:'Kopi',milk:'Susu',ice:'Es',berry:'Stroberi',chocolate:'Cokelat',palm:'Gula aren',hole:'Petak kosong'}
+const names={esKopiSusu:'Es kopi susu',kopiSusu:'Kopi susu',esKopi:'Es kopi',moka:'Es moka',aren:'Es kopi gula aren',pekat:'Es kopi ekstra pekat',arenMoka:'Es moka gula aren',stroberiMoka:'Es moka stroberi',pekatAren:'Es kopi aren pekat'}
 // Names after a customer changes their mind.
 const changed={
  ice:{esKopiSusu:'Kopi susu',moka:'Moka tanpa es',aren:'Kopi gula aren tanpa es',pekat:'Kopi ekstra pekat tanpa es'},
  milk:{esKopiSusu:'Es kopi cokelat',aren:'Es kopi aren cokelat',pekat:'Es kopi cokelat ekstra pekat'}
 }
-const chapters=[[1,'Kenalan'],[6,'Menu lengkap'],[11,'Kenali pelanggan'],[21,'Berubah pikiran'],[31,'Dua gelas'],[41,'Jam ramai']]
+const chapters=[[1,'Kenalan'],[6,'Menu lengkap'],[11,'Kenali pelanggan'],[21,'Berubah pikiran'],[31,'Dua gelas'],[41,'Jam ramai'],[51,'Resep panjang'],[61,'Petak kosong'],[71,'Barista andal']]
 const personas={
  pelupa:['Si Pelupa','Resepnya tertutup setelah 3 detik. Ketuk untuk mengintip.','Tadi aku pesan apa, ya?'],
  buru:['Si Buru-buru','Waktunya lebih singkat 5 detik.','Cepat ya, aku telat!'],
@@ -21,15 +22,17 @@ const personas={
  sultan:['Si Sultan','Dua gelas sekaligus, tip dua kali lipat.','Dua gelas. Tip aman!'],
  labil:['Si Labil','Pesanan bisa berubah di tengah jalan.','Hmm, ini dulu deh.']
 }
-const LEVELS=50
+const LEVELS=80
 const guests=['Laras','Dimas','Nisa','Pak Joko','Bu Sari']
 let saved={}
 try{saved=JSON.parse(localStorage.keburu||'{}')}catch{}
-let level=saved.level??0,muted=!!saved.muted,quiet=saved.quiet??muted,relax=!!saved.relax,guide=false,tutored=!!saved.tutored,reduced=saved.reduced??matchMedia('(prefers-reduced-motion: reduce)').matches
+let level=saved.level??0,muted=!!saved.muted,quiet=saved.quiet??muted,relax=saved.relax??true,guide=false,tutored=!!saved.tutored,reduced=saved.reduced??matchMedia('(prefers-reduced-motion: reduce)').matches
 let balance=saved.balance||0,combo=saved.combo||0,record=saved.record||{score:0,served:0},done=new Set(saved.done),best=saved.best||{}
+// The shop, the customers' stories and the daily order.
+let owned=new Set(saved.owned),worn=saved.worn||{},met=saved.met||[0,0,0,0,0],daily=saved.daily||{},today=false,here=null
 let waitingSince=0,pausedAt=0,context,scene,paintGlass,pose='order',round,initial,active=null,endless=null,usual=saved.usual,shut=false,back,hold,wantPause=false,lastPoint,bounds,emit,path=[],solved=[],music,timer,delay,feedback,guestId
 function save(){
- try{localStorage.keburu=JSON.stringify({level,tutored,muted,quiet,relax,reduced,balance,combo,record,usual,done:[...done],best})}catch{}
+ try{localStorage.keburu=JSON.stringify({level,tutored,muted,quiet,relax,reduced,balance,combo,record,usual,done:[...done],best,owned:[...owned],worn,met,daily})}catch{}
 }
 function sfx(name){
  if(muted||!window.AudioContext)return
@@ -99,11 +102,12 @@ const recipe=(list=initial.recipe,shut=false)=>'<div class="recipe'+(shut?' cove
 const habit=()=>personas[initial.trait||(initial.twist?'labil':'')]
 const rule=()=>initial.trait==='langganan'&&!initial.hide?'Belum ada riwayat, jadi resepnya ditampilkan.':habit()[1]
 const title=()=>shut&&round.hide==='usual'?'Seperti biasa':round.changed?changed[round.changed][round.key]:names[round.key]
-const teaching=()=>guide||!endless&&level===0
+const teaching=()=>guide||!endless&&!today&&level===0
 const timeLeft=()=>guide?'Latihan':relax?'∞':clock(round.ms)
 function drink(key=initial.key){
  const n=Object.keys(names).indexOf(key)
- return '<div class="drink" role="img" aria-label="'+names[key]+'" style="--x:'+n%3*50+'%;--y:'+(n<3?0:100)+'%"></div>'
+ // The three long drinks are the third row of the picture.
+ return '<div class="drink" role="img" aria-label="'+names[key]+'" style="--x:'+n%3*50+'%;--y:'+Math.floor(n/3)*50+'%"></div>'
 }
 function order(fresh=true){
  cancelAnimationFrame(timer);clearTimeout(delay);clearTimeout(feedback)
@@ -111,41 +115,43 @@ function order(fresh=true){
  // Every way out of the tutorial comes through here. Its board is for practice only.
  if(guide){guide=false;tutored=fresh=true;save()}
  leaveHome()
- if(fresh)initial=createLevel(level,Math.random,usual)
+ if(fresh||!!initial.daily!==today){
+  initial=today?createDaily(dateKey()):createLevel(level,Math.random,usual)
+  if(today)initial.paid=daily.date===initial.daily
+ }
  round={phase:'order'}
  main.classList.remove('active','paused')
  $('pause').hidden=true
- guestId=level%5
+ guestId=today?+initial.daily.slice(-2)%5:level%5
  $('cup').hidden=true
  $('coins').textContent=balance
- expression('order')
+ expression('order');arrive((today?'hari':level)+'-'+guestId)
  const seat=`Pesanan ${guests[guestId]}${habit()?` <span class="trait">${habit()[0]}</span>`:''}${comboChip()}`,secret=initial.hide==='usual'
  screenEl.innerHTML=`<section class="card ticket">
- <div class="meta"><button id="levels" title="Pilih level" aria-label="Pilih level"><svg viewBox="0 0 20 20" fill="currentColor"><rect width="8" height="8" rx="2"/><rect x="11" width="8" height="8" rx="2"/><rect y="11" width="8" height="8" rx="2"/><rect x="11" y="11" width="8" height="8" rx="2"/></svg>Level ${level+1}</button>
- <button id="endless">∞ Endless</button>${modeButton(initial.seconds+' detik')}</div>
+ <div class="meta">${today?'<button id="return">‹ Kembali</button>':`<button id="levels" title="Pilih level" aria-label="Pilih level"><svg viewBox="0 0 20 20" fill="currentColor"><rect width="8" height="8" rx="2"/><rect x="11" width="8" height="8" rx="2"/><rect y="11" width="8" height="8" rx="2"/><rect x="11" y="11" width="8" height="8" rx="2"/></svg>Level ${level+1}</button>
+ <button id="endless">∞ Endless</button>`}${modeButton(initial.seconds+' detik')}</div>
  ${initial.second?`<div class="label both">${seat}</div><div class="pair">${[initial,initial.second].map(o=>`<div>${drink(o.key)}<h1>${names[o.key]}</h1>${recipe(o.recipe)}</div>`).join('')}</div>`:
  `<div class="order${secret?' secret':''}">${drink()}<div><div class="label">${seat}</div><h1>${secret?'Seperti biasa':names[initial.key]}</h1></div></div>
  <div class="sequence">${recipe(initial.recipe,secret)}</div>`}
- <p class="lesson">${habit()?rule():initial.second?'Dua gelas, satu waktu. Selesaikan dari kiri.':'Usap bahan sesuai urutan tanpa mengangkat jari.'}</p>
+ <p class="lesson">${today?(initial.paid?'Sudah disajikan. Main lagi untuk bersenang-senang.':'Satu pesanan istimewa setiap hari. Hadiah +5 koin.'):habit()?rule():initial.board.includes('hole')?'Petak kosong tidak bisa dilewati.':initial.second?'Dua gelas, satu waktu. Selesaikan dari kiri.':'Usap bahan sesuai urutan tanpa mengangkat jari.'}</p>
  <button id="go" class="primary">Mulai <span>➜</span></button></section>`
- $('levels').onclick=menu
- $('endless').onclick=endlessCard
+ if(today)$('return').onclick=home
+ else{$('levels').onclick=menu;$('endless').onclick=endlessCard}
  $('mode').onclick=()=>{relax=!relax;save();order(false)}
  $('go').onclick=begin
 }
 function modeButton(time){
- return `<button id="mode" aria-label="Ganti batas waktu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><circle cx="12" cy="13" r="9"/><path d="M12 13V7m-4-6h8"/></svg>${relax?'Santai':time}</button>`
+ return `<button id="mode" aria-label="Ganti batas waktu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><circle cx="12" cy="13" r="9"/><path d="M12 13V7m-4-6h8"/></svg>${relax?'Santai':time+' <b>+1🪙</b>'}</button>`
 }
 function leaveHome(){
- main.classList.remove('home')
+ main.classList.remove('home','shopping')
 }
 function home(){
- order(!initial);back=home
+ today=false;order(!initial);back=home;here=null
  main.classList.add('home')
- const bulbs=Array.from({length:13},(_,i)=>{const x=i*100/12,y=12+46*Math.sin(Math.PI*(x%50)/50);return '<i style="left:'+x+'%;top:'+y+'%;--n:'+i%5+'"></i>'}).join('')
  screenEl.innerHTML=`<section class="title">
  <div class="sun" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
- <div class="lights" aria-hidden="true"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M0 12Q25 104 50 12Q75 104 100 12"/></svg>${bulbs}</div>
+ ${garland('lampu')}
  <div class="table" aria-hidden="true"></div>
  <div class="brew" aria-hidden="true">
   <div class="steam"><i></i><i></i><i></i></div><img class="mug" src="assets/mug.webp" alt="">
@@ -153,25 +159,77 @@ function home(){
   <span class="tile float coffee"></span><span class="tile float milk"></span><span class="tile float ice"></span>
   <span class="tile crumb coffee"></span><span class="tile crumb chocolate"></span>
  </div>
- <div class="side"><h1 class="wordmark"><img src="assets/logo.png" alt="Sambung Seduh"></h1><p class="tagline">Puzzle racik kopi</p>
+ <div class="side"><h1 class="wordmark"><img src="assets/logo.webp" alt="Sambung Seduh"></h1><p class="tagline">Puzzle racik kopi</p>
  <button id="play" class="primary">${done.size||level?'Lanjut · Level '+(level+1):'Mulai'}</button>
- <div class="more"><button id="endless">∞ Endless</button><button id="levels">Pilih level</button><button id="how">Cara main</button></div></div></section>`
+ <div class="more"><button id="today">${daily.date===dateKey()?'✓':'☀'} Hari ini</button><button id="endless">∞ Endless</button><button id="levels">Level</button>
+ <button id="shop">Hias kedai</button><button id="stories">Cerita</button><button id="how">Cara main</button></div></div></section>`
  $('play').onclick=()=>tutored||done.size||level?order(false):tutorial()
  $('how').onclick=tutorial
+ $('today').onclick=()=>{today=true;order()}
+ $('shop').onclick=shopCard
+ $('stories').onclick=storyCard
  $('endless').onclick=endlessCard
  $('levels').onclick=menu
 }
 $('logo').onclick=home
+// The customer walks over from the door, unless this one is already at the bar.
+function arrive(who){
+ if(here===who)return
+ here=who;$('counter').classList.remove('enter')
+ if(!reduced){void $('counter').offsetWidth;$('counter').classList.add('enter')}
+}
+for(const type of ['animationend','animationcancel'])$('counter').addEventListener(type,e=>{if(e.animationName==='walkin'&&!$('counter').getAnimations().some(a=>a.animationName==='walkin'))$('counter').classList.remove('enter')})
+function dateKey(date=new Date()){return date.toLocaleDateString('sv')}
+function dayBefore(key){const d=new Date(key+'T12:00');d.setDate(d.getDate()-1);return dateKey(d)}
+// A string of bulbs or flags that hangs in two arcs.
+function garland(kind){
+ return '<div class="lights '+kind+'" aria-hidden="true"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M0 12Q25 104 50 12Q75 104 100 12"/></svg>'+
+  Array.from({length:13},(_,i)=>{const x=i*100/12,y=12+46*Math.sin(Math.PI*(x%50)/50);return '<i style="left:'+x+'%;top:'+y+'%;--n:'+i%5+'"></i>'}).join('')+'</div>'
+}
+function dress(){
+ $('cafe').dataset.mood=worn.suasana||'pagi'
+ $('wall').innerHTML=worn.dinding?garland(worn.dinding):''
+ $('ornament').hidden=!worn.meja
+ if(worn.meja){$('ornament').src='assets/'+worn.meja+'.webp';$('ornament').className=worn.meja}
+}
+function shopCard(){
+ leaveHome();main.classList.add('shopping');say('Wah, mau dihias?')
+ const top=document.querySelector('.goods')?.scrollTop||0
+ screenEl.innerHTML=`<section class="card"><div class="inner"><h1>Hias kedai</h1><p class="lesson">🪙 ${balance} koin</p><div class="goods">${shop.map(({slot,name,items})=>
+  `<h2>${name}</h2><div>${items.map(([id,label,price])=>{
+   const mine=!price||owned.has(id),on=(worn[slot]||items[0][0])===id
+   return `<button data-slot="${slot}" data-item="${id}" aria-pressed="${on}" ${mine||balance>=price?'':'disabled'}>${label}<small>${on?'Dipakai':mine?'Pakai':'🪙 '+price}</small></button>`
+  }).join('')}</div>`).join('')}</div><button id="return">Kembali</button></div></section>`
+ document.querySelector('.goods').scrollTop=top
+ $('return').onclick=home
+ document.querySelectorAll('[data-item]').forEach(el=>el.onclick=()=>{
+  const {slot,item}=el.dataset,price=shop.find(s=>s.slot===slot).items.find(i=>i[0]===item)[2]
+  if(price&&!owned.has(item)){
+   if(balance<price)return
+   balance-=price;owned.add(item);$('coins').textContent=balance;sfx('win')
+  }
+  worn[slot]=item;save();dress();shopCard()
+ })
+}
+function storyCard(){
+ leaveHome();say('Mau dengar ceritaku?')
+ screenEl.innerHTML=`<section class="card"><div class="inner"><h1>Cerita pelanggan</h1><div class="tales">${guests.map((name,id)=>{
+  const open=milestones.filter(n=>met[id]>=n).length
+  return `<article><div class="face"><span></span></div><div><h2>${name} <small>${'♥'.repeat(open)+'♡'.repeat(3-open)}</small></h2>${stories[id].slice(0,open).map(t=>`<p>${t}</p>`).join('')}${open<3?`<p class="locked">Sajikan ${milestones[open]-met[id]} pesanan lagi untuk ${open?'lanjutannya':'mendengar ceritanya'}.</p>`:''}</div></article>`
+ }).join('')}</div><button id="return">Kembali</button></div></section>`
+ document.querySelectorAll('.face span').forEach((el,id)=>portrait(el,id,0))
+ $('return').onclick=home
+}
 // A practice cup on the first board. No clock, coins, records or combo.
 function tutorial(){
  leaveHome();guide=true;endless=null;guestId=0
- initial={...createLevel(0),paid:true};round={phase:'order'}
+ initial={...createLevel(0),paid:true};round={phase:'order'};arrive('latihan')
  begin()
 }
 function tutorialEnd(){
  glove('');$('cup').hidden=true
  screenEl.innerHTML=`<section class="card"><div class="inner"><h1>Siap buka kedai!</h1>
- <ul class="rules"><li>Sajikan sebelum <b>waktu habis</b>.</li><li>Urutan salah: <b>−2 detik</b>.</li><li>Salah langkah? <b>Geser mundur</b>.</li><li>Tanpa salah beruntun: <b>combo</b>!</li></ul>
+ <ul class="rules"><li>Salah langkah? <b>Geser mundur</b>.</li><li>Tanpa salah beruntun: <b>combo</b>!</li><li>Santai saja, <b>tanpa batas waktu</b>.</li><li>Mau tantangan? Ketuk <b>Santai</b>.</li></ul>
  <div class="results"><button id="retry">Ulangi</button><button id="next" class="primary">Main</button></div></div></section>`
  main.classList.remove('active')
  $('retry').onclick=tutorial
@@ -195,7 +253,7 @@ function startEndless(){
 function nextCustomer(){
  guestId=endless.turn++%5
  initial=createEndless(endless.served,Math.random,usual,guestId)
- round={phase:'order'};begin()
+ round={phase:'order'};here=null;arrive('endless');begin()
 }
 function comboChip(){return combo>1?` <span class="combo">Combo ×${combo}</span>`:''}
 function menu(){
@@ -372,6 +430,7 @@ function scatter(i,kind,step){
  if(!reduced)emit((i%3+.5)/3,(Math.floor(i/3)+.5)/4,kind,step)
 }
 function enter(i){
+ if(round.board[i]==='hole')return
  const next=extend(path,i,round.recipe.length)
  if(next===path)return
  const added=next.length>path.length
@@ -451,7 +510,17 @@ function end(){
   round=reward(round,combo,initial.paid);combo=round.combo;round.replay=!!initial.paid;initial.paid=true
   if(endless){endless.score+=round.score;endless.served++;endless.coins+=round.tip;endless.top=Math.max(endless.top,combo)}
   balance+=round.tip;$('coins').textContent=balance
-  if(!endless){done.add(level);best[level]=Math.max(best[level]||0,round.score)}
+  if(!round.replay){
+   met[guestId]++
+   if(milestones.includes(met[guestId])){round.story=stories[guestId][milestones.indexOf(met[guestId])];if(endless)endless.news=true}
+  }
+  if(today){
+   if(!round.replay){
+    daily={date:initial.daily,streak:daily.date===dayBefore(initial.daily)?daily.streak+1:1,score:0}
+    balance+=5;$('coins').textContent=balance
+   }
+   daily.score=Math.max(daily.score,round.score)
+  }else if(!endless){done.add(level);best[level]=Math.max(best[level]||0,round.score)}
   save()
  }else if(!initial.paid){combo=0;save()}
  $('clock').textContent=timeLeft()
@@ -478,7 +547,7 @@ function endlessResult(){
  <div class="label">ENDLESS${relax?' &nbsp; • &nbsp; Santai':''}</div>
  <h1>${fresh?'Rekor baru!':'Kedai tutup dulu'}</h1>
  <div class="stats"><span>Skor<b>${endless.score}</b></span><span>Pesanan<b>${endless.served}</b></span><span>Combo terbaik<b>×${endless.top}</b></span><span>Tip<b>${endless.coins} koin</b></span></div>
- <div class="lesson">Rekor ${record.score} &nbsp; • &nbsp; Saldo ${balance} koin</div>
+ <div class="lesson">Rekor ${record.score} &nbsp; • &nbsp; Saldo ${balance} koin${endless.news?' &nbsp; • &nbsp; Ada cerita baru!':''}</div>
  <div class="results"><button id="next">Level</button><button id="retry" class="primary">Main lagi</button></div>
  </div></section>`
  main.classList.remove('active')
@@ -490,17 +559,18 @@ function result(){
  $('cup').hidden=true
  const win=round.phase==='served'
  screenEl.innerHTML=`<section class="card"><div class="inner">
- <div class="label">LEVEL ${level+1} &nbsp; • &nbsp; ${round.cups===2?'Dua gelas':title()}</div>
+ <div class="label">${today?'HARI INI':'LEVEL '+(level+1)} &nbsp; • &nbsp; ${round.cups===2?'Dua gelas':title()}</div>
  <h1>${win?'Asyik! Makasih!':round.failed?'Belum pas!':'Waktunya habis!'}</h1>
  <div class="stats"><span>Sisa waktu<b>${relax?'∞':(round.ms/1000).toFixed(1).replace('.',',')+' dtk'}</b></span><span>Salah<b>${round.mistakes}×</b></span><span>Skor<b>${round.score}</b></span><span>Tip<b>${round.tip} koin</b></span></div>
  ${round.bonus?`<div class="lesson"><span class="combo">Combo ×${round.combo}</span> Bonus +${round.bonus} poin${round.combo>2?', +1 koin':''}</div>`:round.replay?'<div class="lesson">Main ulang hanya menghitung rekor.</div>':''}
- <div class="lesson">Rekor ${best[level]||0} &nbsp; • &nbsp; Saldo ${balance} koin</div>
- <div class="results"><button id="retry">Coba lagi</button><button id="next" class="primary">${win?'Lanjut':'Pesanan'}</button></div>
+ ${round.story?`<blockquote class="story">${round.story}<cite>${guests[guestId]}</cite></blockquote>`:`<div class="lesson">${today?daily.date===initial.daily?daily.streak+' hari berturut-turut'+(round.replay?'':' &nbsp; • &nbsp; Hadiah +5 koin'):'Masih bisa dicoba lagi.':'Rekor '+(best[level]||0)} &nbsp; • &nbsp; Saldo ${balance} koin</div>`}
+ <div class="results"><button id="retry">Coba lagi</button><button id="next" class="primary">${win?today?'Selesai':'Lanjut':'Pesanan'}</button></div>
  </div></section>`
  main.classList.remove('active');
  $('retry').onclick=begin
  $('next').onclick=()=>{
   if(round.phase==='order')return
+  if(win&&today){home();return}
   if(win){level=(level+1)%LEVELS;save()}
   order(win)
  }
@@ -527,7 +597,7 @@ $('home').onclick=()=>{
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();if(context)tune()})
 window.addEventListener('blur',pause)
 window.addEventListener('resize',()=>{if(active!==null)cancel({pointerId:active})})
-sound();home();motion()
+sound();dress();home();motion()
 
 
 
