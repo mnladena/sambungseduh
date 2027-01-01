@@ -1,0 +1,37 @@
+# Sambung Seduh
+
+Puzzle racik kopi. Sambung bahan sesuai resep, lalu sajikan.
+
+![Layar judul](judul-preview.jpg)
+
+Buka index.html di Chrome, lalu tekan Mulai. Untuk versi ZIP, ekstrak seluruh isi sebelum membuka index.html. Game dapat dimainkan offline.
+
+## Cara bermain
+
+Usap petak dengan satu jari atau tahan tombol kiri mouse. Ikuti urutan ikon dari kiri ke kanan. Hanya petak yang berbagi sisi yang dapat disambung. Kembali satu petak untuk membatalkan langkah terakhir. Ikuti nomor dan panah di antara petak. Lepas saat tepi petak berubah menjadi emas.
+
+Pada level 1, mulai di kiri atas, geser ke kanan satu petak lalu turun satu petak. Jalur lengkap yang salah memotong dua detik. Lepas di luar papan untuk membatalkan tanpa penalti. Mode Santai mematikan hitung mundur. Tombol bergambar angin mengurangi gerakan.
+
+## Proyek
+
+- puzzle.mjs berisi generator papan, validasi, timer dan skor. Level 1 menggunakan papan tetap. Level 2–5 memperkenalkan tiga resep awal. Level 6–20 memakai resep lanjutan dan mulai level 11 ada pengecoh tambahan. Level 21–30 berisi pesanan yang berubah, level 31–50 dua gelas dengan satu waktu. Batas waktu: 30 detik (1–5), 25 (6–10), 20 (11–30), 25 (31–50).
+- game.js mengatur interaksi, gesture, UI, hasil dan progres lokal. Penyimpanan memakai kunci keburu. Data versi lama tidak dihapus.
+- customer.mjs mengatur ekspresi Laras, Dimas, Nisa, Pak Joko, dan Bu Sari serta merender gelas dengan Phaser 3. Ilustrasi enam menu ada di assets/menu.png. Versi ini memakai karakter clay, menggantikan rencana sprite Rubber Hose.
+- index.html dan style.css memuat tata letak responsif, wajah pelanggan, dan papan.
+- cursor.mjs menampilkan kursor sarung tangan clay (assets/sarung.png) beserta efek arah, klik, usap, lepas dan match. Hanya muncul untuk mouse.
+- sparks.mjs menggambar semua partikel di satu kanvas.
+- Combo: pesanan berturut-turut tanpa salah. Mulai combo ke-2 ada bonus 20 poin per tingkat, maksimal 80. Mulai combo ke-3 tip bertambah 1 koin. Salah, waktu habis, atau keluar di tengah ronde memutus combo. Main ulang papan yang sudah selesai hanya menghitung rekor. Mode Santai tidak memberi bonus waktu.
+- sound.mjs membuat musik latar dan semua efek suara langsung di browser tanpa berkas audio.
+- build.mjs membundel modul ke app.js dan menyalin distribusi offline ke dist.
+- Untuk membangun dari sumber, gunakan Node 22, npm ci, npm run build. Gunakan npm test untuk tes logika dan npm run test:browser untuk tes interaksi dengan Chrome terpasang.
+- Pesanan berubah sekali saat sisa 15 detik (mode Santai: setelah 5 detik), menunggu usapan selesai. Dua gelas mendapat tambahan 50 poin dan tip dua kali lipat.
+- Endless: waktu turun dari 30 ke 15 detik dan berakhir saat waktu habis. Rekornya terpisah. Mode Santai tidak mencatat rekor.
+- Sifat pelanggan muncul di level 11–20, 41–50, dan di Endless setelah 11 pesanan:
+  - Laras, Si Pelupa: resep tertutup setelah 3 detik, ketuk untuk mengintip.
+  - Dimas, Si Buru-buru: waktu dipotong 5 detik, minimal 15 detik.
+  - Nisa, Si Perfeksionis: sekali salah langsung gagal. Di Endless, pelanggan berikutnya tetap datang.
+  - Pak Joko, Si Langganan: memesan racikan terakhir yang berhasil disajikan. Resep tampil jika belum ada riwayat.
+  - Bu Sari, Si Sultan: dua gelas, tip dua kali lipat.
+  - Si Labil: siapa pun di level 21–30, pesanannya berubah sekali.
+
+

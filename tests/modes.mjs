@@ -1,0 +1,106 @@
+import {chromium} from 'playwright-core'
+import assert from 'node:assert/strict'
+import {solve} from '../puzzle.mjs'
+const shots=process.argv[2],width=+(process.argv[3]||1280),height=+(process.argv[4]||720)
+const browser=await chromium.launch({channel:'chrome'})
+const open=async state=>{
+ const p=await browser.newPage({viewport:{width,height}})
+ p.errors=[];p.on('pageerror',e=>p.errors.push(e.message));p.on('requestfailed',r=>p.errors.push(r.url()))
+ await p.addInitScript(s=>{localStorage.keburu??=JSON.stringify(s)},{quiet:true,...state})
+ await p.goto(new URL(process.env.GAME||'../dist/index.html',import.meta.url).href)
+ if(!state.stay)await p.click('#play')
+ p.shot=async n=>{if(!shots)return;await p.waitForTimeout(280);await p.screenshot({path:shots+'/mode-'+n+'-'+width+'.png'})}
+ p.saved=()=>p.evaluate(()=>JSON.parse(localStorage.keburu))
+ p.tip=t=>p.waitForFunction(t=>document.querySelector('#tip')?.textContent.includes(t),t,{timeout:15000})
+ p.ready=()=>p.tip('Usap')
+ // Solves whatever the screen shows, as a player would.
+ p.serve=async(release=true)=>{
+  const [board,recipe]=await p.evaluate(()=>['#board [data-i]','.slip.active .tile'].map(q=>[...document.querySelectorAll(q)].map(e=>e.classList[1])))
+  const route=solve(board,recipe);assert.ok(route,'no route on screen')
+  const g=await p.locator('#board').boundingBox()
+  for(const [k,i] of route.entries()){await p.mouse.move(g.x+(i%3+.5)*g.width/3,g.y+((i/3|0)+.5)*g.height/4);if(!k)await p.mouse.down()}
+  if(release)await p.mouse.up()
+  return recipe
+ }
+ // Everything in the play view must stay on screen and apart.
+ p.fits=async()=>{
+  const r=await p.evaluate(()=>['#target','#board','#tip','.card'].flatMap(q=>[...document.querySelectorAll(q)].map(e=>{const b=e.getBoundingClientRect();return [q,b.left,b.top,b.right,b.bottom]})))
+  for(const [q,l,t,rt,b] of r)assert.ok(l>=0&&t>=0&&rt<=width+1&&b<=height+1,q+' leaves the screen: '+[l,t,rt,b])
+  const t=r.find(x=>x[0]==='#target'),b=r.find(x=>x[0]==='#board');if(t&&b)assert.ok(t[4]<=b[2]+1,'ticket overlaps board')
+ }
+ return p
+}
+const twoCups=async()=>{
+ const p=await open({level:42});await p.fits();await p.shot('two-order')
+ await p.click('#go');await p.fits();assert.equal(await p.locator('.slip').count(),2);await p.shot('two-play')
+ await p.serve();await p.tip('Gelas kedua');const [a,z]=await p.evaluate(async()=>{const a=document.querySelector('#clock').textContent;for(let n=0;n<4;n++)await new Promise(requestAnimationFrame);return [a,document.querySelector('#clock').textContent]})
+ assert.equal(a,z);await p.shot('two-fall');assert.equal((await p.saved()).balance??0,0)
+ await p.ready();assert.equal(await p.locator('.fall').count(),0);await p.shot('two-second');assert.equal(await p.locator('.slip.finished').count(),1);await p.fits()
+ await p.serve();await p.waitForSelector('#retry');await p.shot('two-result')
+ const s=await p.saved();assert.equal(s.balance,6);assert.ok(s.best[42]>=180&&s.best[42]<=275,'score '+s.best[42]);assert.deepEqual(p.errors,[])
+}
+const changes=async()=>{
+ const p=await open({level:20,relax:true});await p.fits();await p.click('#go');await p.waitForTimeout(800)
+ // The order must not change under the finger.
+ const before=await p.serve(false);await p.waitForTimeout(5200)
+ assert.equal(await p.locator('.slip.active .tile').count(),before.length);await p.mouse.move(3,3);await p.mouse.up()
+ await p.tip('Resep berubah');await p.shot('twist');await p.fits()
+ const after=await p.evaluate(()=>[...document.querySelectorAll('.slip.active .tile')].map(e=>e.classList[1]))
+ assert.notDeepEqual(after,before)
+ await p.click('#pause');await p.waitForSelector('dialog[open]');await p.click('#resume');await p.ready()
+ await p.serve();await p.waitForSelector('#retry');assert.equal((await p.saved()).balance,3);assert.deepEqual(p.errors,[])
+}
+const endless=async()=>{
+ const p=await open({level:3,balance:0});const logo=await p.locator('.logo').boundingBox(),wallet=await p.locator('#wallet').boundingBox();if(wallet)assert.ok(logo.x+logo.width<=wallet.x,'logo touches the coins')
+ await p.click('#endless');await p.fits();await p.shot('endless-card')
+ await p.click('#go')
+ for(let n=0;n<4;n++){await p.ready();if(n===3){await p.fits();await p.shot('endless-play')}await p.serve();if(n<3)await p.tip('Pesanan baru')}
+ await p.tip('Pesanan baru');await p.ready();await p.click('#pause')
+ assert.match(await p.innerText('#home'),/Selesai \(combo putus\)/);await p.click('#home')
+ await p.fits();await p.shot('endless-result')
+ const s=await p.saved();assert.equal(s.record.served,4);assert.ok(s.record.score>4*170+120);assert.equal(s.balance,3+3+4+4);assert.equal(s.combo,0);assert.deepEqual(s.done,[])
+ await p.click('#next');await p.click('#levels');await p.fits();await p.shot('levels')
+ assert.equal(await p.locator('[data-level]').count(),50);await p.click('[data-level="49"]');assert.match(await p.innerText('#levels'),/50/)
+ assert.deepEqual(p.errors,[])
+}
+const edges=async()=>{
+ const p=await open({level:3,balance:0,combo:3});await p.click('#endless');await p.click('#go')
+ // Losing focus during the intro pauses as soon as the clock would start.
+ await p.evaluate(()=>window.dispatchEvent(new Event('blur')));await p.waitForSelector('dialog[open]')
+ assert.equal(await p.innerText('#clock'),'00:30');await p.click('#resume');await p.ready();await p.serve()
+ await p.tip('Pesanan baru');await p.ready()
+ await p.evaluate(()=>{const now=performance.now.bind(performance);performance.now=()=>now()+60000})
+ await p.waitForSelector('#retry');assert.match(await p.innerText('.inner'),/Rekor baru/)
+ const s=await p.saved();assert.deepEqual([s.record.served,s.combo,s.balance],[1,0,4])
+ await p.click('#retry');await p.ready();assert.match(await p.innerText('#combo'),/Skor 0/);assert.deepEqual(p.errors,[])
+}
+const habits=async()=>{
+ const p=await open({level:10,relax:true}),pick=async n=>{await p.click('#levels');await p.click('[data-level="'+n+'"]')}
+ assert.match(await p.innerText('.label'),/Si Pelupa/);await p.fits();await p.shot('habit-order');await p.click('#go')
+ assert.equal(await p.locator('.target .covered').count(),0);await p.waitForSelector('.target .covered',{timeout:9000});await p.fits();await p.shot('covered')
+ await p.click('#peek');await p.waitForSelector('.target .covered',{state:'detached',timeout:2000})
+ await p.waitForSelector('.target .covered',{timeout:9000});await p.click('#peek');await p.serve();await p.waitForSelector('#next')
+ const last=(await p.saved()).usual;assert.ok(last)
+ await p.click('#next');await pick(12);assert.match(await p.innerText('.label'),/Perfeksionis/);await p.click('#go')
+ const g=await p.locator('#board').boundingBox(),[board,recipe]=await p.evaluate(()=>['#board [data-i]','.slip.active .tile'].map(q=>[...document.querySelectorAll(q)].map(e=>e.classList[1])))
+ const row=[0,1,2,5].slice(0,recipe.length),path=row.every((id,k)=>board[id]===recipe[k])?row.slice().reverse():row
+ for(const [k,i] of path.entries()){await p.mouse.move(g.x+(i%3+.5)*g.width/3,g.y+((i/3|0)+.5)*g.height/4);if(!k)await p.mouse.down()}
+ await p.mouse.up();await p.tip('Urutan salah');await p.waitForSelector('#retry');assert.match(await p.innerText('.inner'),/Belum pas/)
+ await p.click('#next');await pick(13);assert.match(await p.innerText('.ticket h1'),/Seperti biasa/);await p.fits();await p.shot('regular-order');await p.click('#go')
+ assert.equal(await p.locator('.target .covered').count(),1);await p.click('#peek');await p.serve();await p.waitForSelector('#next');assert.equal((await p.saved()).usual,last)
+ await p.click('#next');await p.fits();await p.shot('sultan-order');assert.match(await p.innerText('.label'),/Sultan/);assert.equal(await p.locator('.pair>div').count(),2)
+ await p.click('#levels');await p.click('#return');assert.equal(await p.locator('#go').count(),1);assert.deepEqual(p.errors,[])
+}
+const titleScreen=async()=>{
+ const p=await open({level:0,stay:true});await p.waitForTimeout(1300);await p.shot('title')
+ const boxes=await p.evaluate(()=>['.wordmark','.tagline','#play','#endless','#levels','.chain','#tools'].map(q=>{const b=document.querySelector(q).getBoundingClientRect();return [q,b.left,b.top,b.right,b.bottom]}))
+ for(const [q,l,t,r,b] of boxes)assert.ok(l>=0&&t>=0&&r<=width&&b<=height,q+' leaves the screen: '+[l,t,r,b])
+ for(const a of boxes)for(const z of boxes)if(a[0]<z[0]&&![a[0],z[0]].every(q=>/wordmark|tagline/.test(q)))assert.ok(a[3]<=z[1]+1||z[3]<=a[1]+1||a[4]<=z[2]+1||z[4]<=a[2]+1,a[0]+' overlaps '+z[0])
+ await p.click('#endless');await p.click('#return');assert.equal(await p.locator('.title').count(),1)
+ await p.click('#levels');await p.click('#return');await p.click('#play');assert.equal(await p.locator('.home').count(),0)
+ await p.shot('first-order');await p.click('#logo');assert.equal(await p.locator('.title').count(),1);assert.deepEqual(p.errors,[])
+}
+const scenes={twoCups,changes,endless,edges,habits,titleScreen}
+const queue=process.env.SCENES?.split(',')||Object.keys(scenes)
+// Three pages at a time keep the clock honest on slower machines.
+try{await Promise.all([1,2,3].map(async()=>{while(queue.length)await scenes[queue.shift()]()}));console.log('OK: two cups, changed order, endless',width)}finally{await browser.close()}

@@ -1,0 +1,18 @@
+node_modules/
+dist/
+*.zip
+
+# Leftovers from earlier versions, not used by the game
+Oyen.mjs
+kedai.png
+public/
+sound-source/
+pelanggan-preview.jpg
+puzzle-preview.jpg
+assets/bahan.png
+assets/cafe.png
+assets/drinks.png
+assets/foley.js
+assets/guests.png
+assets/pixelifysans.*
+assets/tiles.png
