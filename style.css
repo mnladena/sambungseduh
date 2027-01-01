@@ -531,3 +531,7 @@ main:not(.reduced,.paused) .oops{animation:oops .32s ease-in-out}
  #speech,.active #speech,main:not(.active) #speech{left:80%;bottom:66%;max-width:min(33vw,220px)}
  #clock[hidden]+#combo{left:3%;top:16px}
 }
+/* Keep clear of notches and the home bar. */
+html{background:#dd9064;overscroll-behavior:none}
+main{--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);margin:var(--t) env(safe-area-inset-right,0px) var(--b) env(safe-area-inset-left,0px);height:calc(100dvh - var(--t) - var(--b))}
+body{background:#dd9064;-webkit-tap-highlight-color:transparent}

@@ -22,6 +22,7 @@ Pada level 1, mulai di kiri atas, geser ke kanan satu petak lalu turun satu peta
 - game.js mengatur interaksi, gesture, UI, hasil dan progres lokal. Penyimpanan memakai kunci keburu. Data versi lama tidak dihapus.
 - customer.mjs melenturkan gambar pelanggan secara utuh di kanvas (kepala condong, mengangguk, berkedip, tangan menekan meja) dan mengatur ekspresi Laras, Dimas, Nisa, Pak Joko, dan Bu Sari serta merender gelas dengan Phaser 3. Ilustrasi enam menu ada di assets/menu.png. Versi ini memakai karakter clay, menggantikan rencana sprite Rubber Hose.
 - index.html dan style.css memuat tata letak responsif, wajah pelanggan, dan papan.
+- sw.js dan manifest.webmanifest membuat versi web bisa dipasang di HP dan dimainkan offline. Tombol Back di HP menjeda permainan, lalu kembali ke layar judul.
 - kedai.mjs berisi barang di Hias kedai serta cerita pelanggan. Cerita terbuka setelah 2, 5, dan 9 pesanan per pelanggan.
 - Pesanan Hari Ini: satu papan yang sama untuk semua orang pada tanggal yang sama, hadiah 5 koin sekali sehari.
 - tools/kedai.py merender latar kedai dari sudut pandang barista (pagi, senja, malam) dan tools/hiasan.py merender pajangan meja, keduanya dengan Blender 5.

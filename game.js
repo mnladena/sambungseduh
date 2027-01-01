@@ -34,8 +34,11 @@ let waitingSince=0,pausedAt=0,context,scene,paintGlass,pose='order',round,initia
 function save(){
  try{localStorage.keburu=JSON.stringify({level,tutored,muted,quiet,relax,reduced,balance,combo,record,usual,done:[...done],best,owned:[...owned],worn,met,daily})}catch{}
 }
+const buzz={coffee:8,milk:8,ice:8,berry:8,chocolate:8,palm:8,ready:[14,40,22],wrong:60}
 function sfx(name){
- if(muted||!window.AudioContext)return
+ if(muted)return
+ if(buzz[name])navigator.vibrate?.(buzz[name])
+ if(!window.AudioContext)return
  context??=new AudioContext()
  if(context.state==='suspended')context.resume()
  play(name,context)
@@ -146,9 +149,21 @@ function modeButton(time){
 }
 function leaveHome(){
  main.classList.remove('home','shopping')
+ if(!homing&&!deep){deep=true;history.pushState(1,'')}
 }
+// The phone's Back button pauses a round, and leads from any other screen to the title.
+let deep=false,homing=false
+window.addEventListener('popstate',()=>{
+ if(!deep)return
+ deep=false
+ if(modal.open)resume()
+ else if(!guide&&(round.phase==='playing'||round.phase==='between'))pause()
+ else{home();return}
+ deep=true;history.pushState(1,'')
+})
 function home(){
- today=false;order(!initial);back=home;here=null
+ homing=true;today=false;order(!initial);back=home;here=null;homing=false
+ if(deep){deep=false;history.back()}
  main.classList.add('home')
  screenEl.innerHTML=`<section class="title">
  <div class="sun" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
@@ -619,6 +634,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();if(
 window.addEventListener('blur',pause)
 window.addEventListener('resize',()=>{if(active!==null)cancel({pointerId:active})})
 sound();dress();home();motion()
+if(location.protocol.startsWith('http'))navigator.serviceWorker?.register('sw.js')
 
 
 
