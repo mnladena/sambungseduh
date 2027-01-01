@@ -1,5 +1,5 @@
 # Renders the cafe as the barista sees it: seats, windows and the door behind the customer.
-# blender -b --factory-startup -P tools/kedai.py -- <output.png> [percent] [samples] [pagi|senja|hujan|malam]
+# blender -b --factory-startup -P tools/kedai.py -- <output.png> [percent] [samples] [pagi|senja|hujan|malam|sakura|laut|salju]
 import bpy, math, random, sys
 from mathutils import Vector
 args = sys.argv[sys.argv.index('--') + 1:]
@@ -9,6 +9,9 @@ skyc, skyg, gardeng, sunc, suns, fill, worldc, worlds, lampw = {
     'pagi': ('ffe9b8', 1.0, .2, (1, .82, .55), 5.5, 1.1, (1, .8, .64), .5, 26),
     'senja': ('ff8a5c', 1.0, .1, (1, .45, .2), 5.5, .42, (1, .5, .42), .33, 95),
     'hujan': ('a9bcc4', .8, .07, (.75, .85, 1), .5, .5, (.8, .88, 1), .34, 85),
+    'sakura': ('f6d3dc', .95, .08, (1, .84, .74), 5.0, 1.0, (1, .84, .8), .5, 26),
+    'laut': ('9fdcf2', 1.0, .2, (1, .9, .7), 6.0, 1.05, (.86, .93, 1), .5, 24),
+    'salju': ('d3e4f2', .95, .25, (.85, .92, 1), 1.6, .6, (.8, .88, 1), .38, 90),
     'malam': ('27376f', .8, .03, (.45, .6, 1), .7, .34, (.55, .55, 1), .2, 115)}[mood]
 random.seed(7)
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -43,12 +46,13 @@ def mat(name, color, rough=.6, bump=0, scale=6, glow=0, color2=None, stretch=(1,
             L(n.outputs[0], r.inputs['Fac']); L(r.outputs['Color'], b.inputs['Base Color'])
     mats[name] = m; return m
 
-plaster = mat('plaster', 'de8467', .85, .3, 2.2, color2='e59275')
-trim = mat('trim', 'cf6f54', .85, .3, 4)
+wallc = {'sakura': ('eab4a0', 'f2c4b0', 'd98f80'), 'laut': ('74b3ac', '86c2b8', '4f918c'), 'salju': ('b9604c', 'c66e57', '9c4c3e')}.get(mood, ('de8467', 'e59275', 'cf6f54'))
+plaster = mat('plaster', wallc[0], .85, .3, 2.2, color2=wallc[1])
+trim = mat('trim', wallc[2], .85, .3, 4)
 wood = mat('wood', 'b8652c', .5, .12, 5, color2='d4843f', stretch=(.35, 5, 5))
 woodz = mat('woodz', 'b0602a', .5, .12, 5, color2='cb7a39', stretch=(5, 5, .35))
 # The bar sits right under the morning fill light, so it starts darker there.
-bar = mat('bar', *(('93521f', .6, .1, 3.2, 0, 'b0702f') if mood == 'pagi' else ('d07c34', .6, .1, 3.2, 0, 'eda356')), stretch=(.3, 6, 6))
+bar = mat('bar', *(('93521f', .6, .1, 3.2, 0, 'b0702f') if mood in ('pagi', 'sakura', 'laut') else ('d07c34', .6, .1, 3.2, 0, 'eda356')), stretch=(.3, 6, 6))
 floor = mat('floor', 'c67c48', .5, .1, 3, color2='dc9760', stretch=(5, .4, 1))
 sage = mat('sage', '8fb58c', .5, .1, 9, sss=.1)
 cream = mat('cream', 'f2dfc2', .6, .15, 12, color2='ead2b0', sss=.1)
@@ -180,16 +184,36 @@ box(mat('mat', 'd9a066', .95, .6, 60, color2='c98a52'), (dx, 7.25, .02), (1.35, 
 # Garden outside: bright sky, soft hedge, flowers.
 sky = mat('sky', skyc, glow=skyg); bpy.ops.mesh.primitive_plane_add(size=1); add(last(), sky, (0, 16, 3), (math.pi / 2, 0, 0), (30, 14, 1)).visible_shadow = False
 box(mat('street', 'f3cf9d', .9), (0, 11, -.1), (26, 6, .1), 0)
-g = [mat('g%d' % i, c, .7, glow=gardeng) for i, c in enumerate(['b08a3c', 'd59a48', '8a7a3a', 'eeb95c'] if mood == 'senja' else ['7fb04a', 'a6cb5b', '5c9748', 'c3d96b'])]
-for i in range(60):
+g = [mat('g%d' % i, c, .7, glow=gardeng) for i, c in enumerate({'senja': ['b08a3c', 'd59a48', '8a7a3a', 'eeb95c'], 'sakura': ['f5a9bd', 'fbc8d4', 'e98aa6', 'ffdfe5'], 'salju': ['f4f8fb', 'dfeaf2', '6f9c86', 'ffffff']}.get(mood, ['7fb04a', 'a6cb5b', '5c9748', 'c3d96b']))]
+for i in range(0 if mood == 'laut' else 60):
     o = ball(random.choice(g), (random.uniform(-8.5, 8.5), random.uniform(12.5, 14), random.uniform(.2, 3.1)), (random.uniform(.5, 1), .5, random.uniform(.45, .8))); o.visible_shadow = False
-for i in range(300):
-    x = random.uniform(-7.5, 7.5); z = random.uniform(0, 2.3) if abs(x - dx) > .75 else random.uniform(0, .8)
+for i in range(70 if mood == 'laut' else 300):
+    x = random.uniform(-7.5, 7.5); z = random.uniform(0, .75 if mood == 'laut' else 2.3) if abs(x - dx) > .75 else random.uniform(0, .8)
     o = leaf(random.choice(['heart', 'monstera', 'long']), random.choice(g), (x, random.uniform(9.2, 11), z), (random.uniform(.6, 1.6), random.uniform(-.6, .6), random.uniform(-.8, .8)), random.uniform(.45, .85))
-flower = mat('flower', 'ef6a5e', .6, glow=.25)
+flower = mat('flower', {'sakura': 'fff2f4', 'salju': 'd9483b'}.get(mood, 'ef6a5e'), .6, glow=.25)
 for x, z in [(-4.5, 1.75), (-3.55, 1.5), (2.3, 1.7), (2.95, 1.45), (4.1, 1.8), (.1, .75), (.75, .6)]:
     for k in range(5): a = k * 1.257; ball(flower, (x + .1 * math.cos(a), 8.9, z + .1 * math.sin(a)), (.085, .03, .085))
     ball(honey, (x, 8.85, z), .04)
+
+# A bay behind the windows: sea, foam, sand, palms, clouds and a sailing boat.
+if mood == 'laut':
+    sea = mat('sea', '3aa6bd', .3, glow=.3); foam = mat('foam', 'f4fdff', .8, glow=.4); sand = mat('sand', 'f6dca6', .9, glow=.15); hull = mat('hull', 'd9604a', .6, glow=.15); frond = mat('frond', '5fa552', .6, glow=.15)
+    box(sea, (0, 15, .2), (30, .5, 3.3), 0).visible_shadow = False; box(sand, (0, 12, .2), (30, .5, 1.5), .1).visible_shadow = False
+    for z, k in ((1.02, 1), (1.3, .6), (1.55, .4)):
+        for i in range(14): ball(foam, (-8 + i * 1.25 + k, 14.6, z), (.55 * k, .03, .035))
+    for x in (-5.9, 5.2): box(hull, (x, 14.4, 1.75), (1.0, .2, .22), .09); box(wood, (x, 14.4, 2.4), (.05, .05, 1.2), .01); leaf('long', foam, (x + .08, 14.35, 1.95), (math.pi / 2, 0, 0), 1.1).scale = (2.6, 1.0, 1)
+    for x, z in ((-7.3, 4.0), (-4.5, 4.35), (.9, 3.9), (4.0, 4.2), (7.2, 3.9)):
+        for k in range(4): ball(foam, (x + k * .36 - .5, 15.6, z + .1 * (k % 2)), (.36, .1, .22)).visible_shadow = False
+    for x, lean_ in ((-7.1, .5), (3.2, -.35), (7.4, -.6)):
+        tube(wood, [(x, 11.5, 0), (x + lean_ * .4, 11.5, 1.6), (x + lean_, 11.5, 3.0)], .09)
+        for k in range(8): a = k * .785; leaf('long', frond, (x + lean_, 11.45, 3.0), (-.35 if math.sin(a) < 0 else .1, 0, 0) if False else (math.pi / 2 - .25, a, 0), 1.25)
+# Petals or snow in the air
+if mood in ('sakura', 'salju'):
+    fall = mat('fall', 'ffd3dd' if mood == 'sakura' else 'ffffff', .7, glow=.5)
+    for i in range(170): ball(fall, (random.uniform(-7, 7), random.uniform(8.5, 8.9), random.uniform(.6, 3.3)), (.045, .012, .03) if mood == 'sakura' else (.026,) * 3, (0, random.uniform(0, 3), 0))
+if mood == 'salju':
+    drift = mat('drift', 'ffffff', .8, .2, 6, glow=.25)
+    for x, z, w_, h in (holes[0], *holes[2:]): ball(drift, (x, WALL + .1, z + .02), (w_ * .5, .1, .13))
 
 # Furniture
 def cup(x, y, z, m):

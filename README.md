@@ -25,8 +25,11 @@ Pada level 1, mulai di kiri atas, geser ke kanan satu petak lalu turun satu peta
 - sw.js dan manifest.webmanifest membuat versi web bisa dipasang di HP dan dimainkan offline. Tombol Back di HP menjeda permainan, lalu kembali ke layar judul.
 - kedai.mjs berisi barang di Hias kedai serta cerita pelanggan. Cerita terbuka setelah 2, 5, 9, 12, dan 15 pesanan per pelanggan.
 - Setiap 10 level membuka satu barang baru di Hias kedai: pajangan, hiasan dinding, atau nampan. Warna dan motif nampan dibuat otomatis, jadi barang baru tidak pernah habis.
+- Setiap 50 bintang membuka satu hadiah gratis di Hias kedai: suasana Sakura (50), Tepi laut (150), Salju (250), selain itu tatakan gelas baru tanpa batas.
+- minuman.mjs menyusun gambar minuman dari lapisan resepnya. Bagian-bagiannya dirender oleh tools/minuman.py. Sembilan resep awal tetap memakai assets/menu.webp.
+- cadangan.mjs mengubah progres menjadi kode teks dan sebaliknya (tombol panah di layar judul). Isi kode diperiksa dan dibatasi sebelum dipakai.
 - Pesanan Hari Ini: satu papan yang sama untuk semua orang pada tanggal yang sama, hadiah 5 koin sekali sehari.
-- tools/kedai.py merender latar kedai dari sudut pandang barista (pagi, senja, malam) dan tools/hiasan.py merender pajangan meja, keduanya dengan Blender 5.
+- tools/kedai.py merender latar kedai dari sudut pandang barista (pagi, senja, hujan, malam, sakura, laut, salju) dan tools/hiasan.py merender pajangan meja, keduanya dengan Blender 5.
 - Petunjuk (ikon lampu) menyalakan jalur satu bahan demi satu bahan. Gratis di Santai, 5 detik saat memakai waktu.
 - Mulai level 11 papan dipilih supaya punya jebakan, yaitu jalur yang cocok sampai hampir selesai lalu buntu. Setiap 80 level semua pelanggan berkumpul untuk pesta kecil.
 - Level tidak pernah habis. Mulai level 81 setiap 10 level menjadi bab baru dengan satu dari delapan tema bergiliran: resep ciptaan kedai, papan 20 petak, dua gelas, papan berlubang, sifat pelanggan, pesanan berubah, resep enam bahan, dan jam sibuk. Setiap putaran delapan tema sedikit lebih sulit sampai batas yang wajar. Nomor level yang sama selalu memberi papan yang sama.

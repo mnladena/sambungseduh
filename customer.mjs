@@ -129,6 +129,9 @@ const colors={
  chocolate:['#35110b','#69301d','#401815'],palm:['#9c4108','#ffa730','#b9580e'],
  berry:['#b72e45','#ff8583','#e94056'],ice:['#72badd','#e9faff','#86cafa']
 }
+// The coaster under the glass, in the colour and pattern from the shop.
+let cloth=328,stitch=0
+export function setCoaster(hue=328,pattern=0){cloth=hue;stitch=pattern}
 // Phaser canvas texture for the stack, rendered bottom to top.
 export function createGlass(scene){
  const tex=scene.textures.createCanvas('stack',240,320)
@@ -149,9 +152,13 @@ export function createGlass(scene){
  return (keys,total)=>{
   c.clearRect(0,0,240,320)
   oval(120,277,117,35,'#6e344888')
-  oval(120,270,115,33,'#ae6491')
-  oval(120,262,115,32,'#f7aed1')
-  oval(120,261,98,26,'#ad6485')
+  oval(120,270,115,33,`hsl(${cloth} 32% 54%)`)
+  oval(120,262,115,32,`hsl(${cloth} 78% 82%)`)
+  oval(120,261,98,26,`hsl(${cloth} 31% 54%)`)
+  c.save();c.strokeStyle=`hsl(${cloth} 80% 93%)`;c.lineWidth=[2.5,2,5,7][stitch];c.lineCap=stitch===2?'round':'butt'
+  c.setLineDash([[9,7],[],[.1,13],[7,7]][stitch]);c.beginPath();c.ellipse(120,262,107,29,0,0,7);c.stroke()
+  if(stitch===1){c.beginPath();c.ellipse(120,262,101,26,0,0,7);c.stroke()}
+  c.restore()
   shape();c.fillStyle='#fef8e9ae';c.fill()
   c.save();shape();c.clip()
   keys.forEach((key,i)=>{

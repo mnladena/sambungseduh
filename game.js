@@ -1,9 +1,11 @@
 import {createLevel,createEndless,createDaily,nextCup,twistState,applyTwist,covered,startRound,tick,submit,reward,extend,matches,solve,columns,recipes,recipeOf,seeded,themes} from './puzzle.mjs'
-import {createGlass,showGuest,snapshot,pose as portrait} from './customer.mjs'
+import {createGlass,setCoaster,showGuest,snapshot,pose as portrait} from './customer.mjs'
+import {pour} from './minuman.mjs'
+import {pack,unpack} from './cadangan.mjs'
 import {play,renderMusic} from './sound.mjs'
 import {glove,raiseGlove} from './cursor.mjs'
 import {createSparks} from './sparks.mjs'
-import {shop,stories,milestones,thanks,tray,opening,stock} from './kedai.mjs'
+import {shop,stories,milestones,thanks,tray,coaster,gift,opening,stock} from './kedai.mjs'
 const $=id=>document.getElementById(id)
 const screenEl=$('screen'),main=document.querySelector('main'),modal=document.querySelector('dialog')
 const ingredients={coffee:'Kopi',milk:'Susu',ice:'Es',berry:'Stroberi',chocolate:'Cokelat',palm:'Gula aren',hole:'Petak kosong'}
@@ -36,12 +38,14 @@ try{saved=JSON.parse(localStorage.keburu||'{}')}catch{}
 let level=saved.level??0,muted=!!saved.muted,quiet=saved.quiet??muted,relax=saved.relax??true,guide=false,tutored=!!saved.tutored,reduced=saved.reduced??matchMedia('(prefers-reduced-motion: reduce)').matches
 let balance=saved.balance||0,combo=saved.combo||0,record=saved.record||{score:0,served:0},done=new Set(saved.done),best=saved.best||{}
 // The shop, the customers' stories and the daily order.
-let owned=new Set(saved.owned),worn=saved.worn||{},met=saved.met||[0,0,0,0,0],seen=saved.seen||0,daily=saved.daily||{},today=false,here=null,hints=0,helped=false,C=3,R=4
+let owned=new Set(saved.owned),worn=saved.worn||{},met=saved.met||[0,0,0,0,0],seen=saved.seen||0,starSeen=saved.starSeen||0,daily=saved.daily||{},today=false,here=null,hints=0,helped=false,C=3,R=4
 // The map: how far the player has come, and up to three stars per level.
 let top=Math.max(saved.top||0,level,...[...done].map(n=>n+1)),stars=saved.stars||{}
 let waitingSince=0,pausedAt=0,context,scene,paintGlass,pose='order',round,initial,active=null,endless=null,usual=saved.usual,shut=false,back,hold,wantPause=false,lastPoint,bounds,emit,path=[],solved=[],music,timer,delay,feedback,guestId
+const starsOf=i=>stars[i]||(done.has(i)?1:0),total=()=>Array.from(done,starsOf).reduce((a,n)=>a+n,0)
+const state=()=>JSON.stringify({level,top,stars,tutored,muted,quiet,relax,reduced,balance,combo,record,usual,done:[...done],best,owned:[...owned],worn,met,seen,starSeen,daily})
 function save(){
- try{localStorage.keburu=JSON.stringify({level,top,stars,tutored,muted,quiet,relax,reduced,balance,combo,record,usual,done:[...done],best,owned:[...owned],worn,met,seen,daily})}catch{}
+ try{localStorage.keburu=state()}catch{}
 }
 const buzz={coffee:8,milk:8,ice:8,berry:8,chocolate:8,palm:8,ready:[14,40,22],wrong:60}
 function sfx(name){
@@ -119,12 +123,12 @@ const teaching=()=>guide||!endless&&!today&&level===0
 // Kejar waktu always runs against the clock.
 const calm=()=>guide||relax&&!endless
 const timeLeft=()=>guide?'Latihan':calm()?'∞':clock(round.ms)
-function drink(key=initial.key){
- const own=Object.keys(names).indexOf(key),mix=recipeOf(key)
- // An invented drink borrows the picture that looks most like it.
- const n=own>=0?own:mix.includes('berry')?7:!mix.includes('ice')?1:mix.includes('chocolate')?3:mix.includes('palm')?6:0
+function drink(key=initial.key,mix=recipeOf(key),label=nameOf(key)){
+ const n=mix.join()===recipeOf(key).join()?Object.keys(names).indexOf(key):-1
+ // Invented and changed drinks are put together from their ingredients.
+ if(n<0)return '<canvas class="drink poured" width="400" height="400" role="img" aria-label="'+label+'" data-mix="'+mix+'" data-tint="'+[...key].reduce((a,c)=>a+c.charCodeAt(),0)+'"></canvas>'
  // The three long drinks are the third row of the picture.
- return '<div class="drink" role="img" aria-label="'+nameOf(key)+'" style="--x:'+n%3*50+'%;--y:'+Math.floor(n/3)*50+'%"></div>'
+ return '<div class="drink" role="img" aria-label="'+label+'" style="--x:'+n%3*50+'%;--y:'+Math.floor(n/3)*50+'%"></div>'
 }
 function order(fresh=true){
  cancelAnimationFrame(timer);clearTimeout(delay);clearTimeout(feedback)
@@ -151,6 +155,7 @@ function order(fresh=true){
  <div class="sequence">${recipe(initial.recipe,secret)}</div>`}
  <p class="lesson">${today?(initial.paid?'Sudah disajikan. Main lagi untuk bersenang-senang.':'Satu pesanan istimewa setiap hari. Hadiah +5 koin.'):habit()?rule():chapter(level).start&&chapter(level).lesson?chapter(level).lesson:initial.board.includes('hole')?'Petak kosong tidak bisa dilewati.':initial.second?'Dua gelas, satu waktu. Selesaikan dari kiri.':'Usap bahan sesuai urutan tanpa mengangkat jari.'}</p>
  <button id="go" class="primary">Mulai <span>➜</span></button></section>`
+ document.querySelectorAll('.poured').forEach(pour)
  if(today)$('return').onclick=home
  else $('levels').onclick=menu
  $('mode').onclick=()=>{relax=!relax;save();order(false)}
@@ -192,7 +197,7 @@ function home(){
  <div class="side"><h1 class="wordmark"><img src="assets/logo.webp" alt="Sambung Seduh"></h1><p class="tagline">Puzzle racik kopi</p>
  <button id="play" class="primary">${done.size||level?'Lanjut · Level '+(level+1):'Mulai'}</button>
  <div class="more"><button id="today">${daily.date===dateKey()?'✓':'☀'} Hari ini</button><button id="endless">Kejar waktu</button><button id="levels">Peta</button>
- <button id="shop"${opening(top-top%10)?.[3]>seen?' class="news"':''}>Hias kedai</button><button id="stories">Cerita</button><button id="how">Cara main</button></div></div></section>`
+ <button id="shop"${opening(top-top%10)?.[3]>seen||total()-total()%50>starSeen?' class="news"':''}>Hias kedai</button><button id="stories">Cerita</button><button id="how">Cara main</button></div></div></section>`
  $('play').onclick=()=>tutored||done.size||level?order(false):tutorial()
  $('how').onclick=tutorial
  $('today').onclick=()=>{today=true;order()}
@@ -200,6 +205,7 @@ function home(){
  $('stories').onclick=storyCard
  $('endless').onclick=endlessCard
  $('levels').onclick=menu
+ $('backup').onclick=backupCard
 }
 $('logo').onclick=$('title').onclick=home
 // The customer walks over from the door, unless this one is already at the bar.
@@ -229,6 +235,7 @@ function garland(kind){
 }
 const paint=({hue,pattern})=>({'--h':hue,'--pattern':['none','repeating-linear-gradient(45deg,#fff3 0 7px,#0000 7px 18px)','radial-gradient(circle,#fff6 24%,#0000 28%) 0 0/15px 15px','repeating-linear-gradient(#fff3 0 9px,#0000 9px 18px),repeating-linear-gradient(90deg,#fff3 0 9px,#0000 9px 18px)'][pattern]})
 function dress(){
+ const under=worn.tatakan?coaster(+worn.tatakan.slice(1)):{};setCoaster(under.hue,under.pattern)
  const painted=worn.nampan&&paint(tray(+worn.nampan.slice(1)))
  main.classList.toggle('painted',!!painted)
  for(const k in painted||{})main.style.setProperty(k,painted[k])
@@ -239,19 +246,19 @@ function dress(){
 }
 function shopCard(){
  leaveHome();main.classList.add('shopping');say('Wah, mau dihias?')
- const scroll=document.querySelector('.goods')?.scrollTop||0,next=Math.floor(top/10)*10+10
- if(seen<top){seen=top;save()}
+ const scroll=document.querySelector('.goods')?.scrollTop||0,next=Math.floor(top/10)*10+10,sum=total(),goal=sum-sum%50+50
+ if(seen<top||starSeen<sum){seen=top;starSeen=sum;save()}
  // The tray on the card shows what the painted ones look like.
- const look=(slot,id)=>slot==='meja'&&id?`<img src="assets/${id}.webp" alt="">`:slot==='nampan'?`<i${id?' style="'+Object.entries(paint(tray(+id.slice(1)))).map(e=>e.join(':')).join(';')+'" class="painted"':''}></i>`:''
- screenEl.innerHTML=`<section class="card"><div class="inner"><h1>Hias kedai</h1><p class="lesson">🪙 ${balance} koin &nbsp; • &nbsp; Level ${next} membuka <b>${opening(next)[1]}</b></p><div class="goods">${shop.map(({slot,name,items})=>
-  `<h2>${name}</h2><div>${stock(slot,top).map(([id,label,price])=>{
+ const look=(slot,id)=>slot==='meja'&&id?`<img src="assets/${id}.webp" alt="">`:slot==='tatakan'?`<i class="coaster" style="--h:${id?coaster(+id.slice(1)).hue:328}"></i>`:slot==='nampan'?`<i${id?' style="'+Object.entries(paint(tray(+id.slice(1)))).map(e=>e.join(':')).join(';')+'" class="painted"':''}></i>`:''
+ screenEl.innerHTML=`<section class="card"><div class="inner"><h1>Hias kedai</h1><p class="lesson">🪙 ${balance} koin &nbsp; • &nbsp; Level ${next} membuka <b>${opening(next)[1]}</b><br>★ ${sum} bintang &nbsp; • &nbsp; ★ ${goal} membuka <b>${gift(goal)[1]}</b></p><div class="goods">${shop.map(({slot,name,items})=>
+  `<h2>${name}</h2><div>${stock(slot,top,sum).map(([id,label,price])=>{
    const mine=!price||owned.has(id),on=(worn[slot]||items[0][0])===id
    return `<button data-slot="${slot}" data-item="${id}" aria-pressed="${on}" ${mine||balance>=price?'':'disabled'}>${look(slot,id)}${label}<small>${on?'Dipakai':mine?'Pakai':'🪙 '+price}</small></button>`
   }).join('')}</div>`).join('')}</div><button id="return">Kembali</button></div></section>`
  document.querySelector('.goods').scrollTop=scroll
  $('return').onclick=home
  document.querySelectorAll('[data-item]').forEach(el=>el.onclick=()=>{
-  const {slot,item}=el.dataset,price=stock(slot,top).find(i=>i[0]===item)[2]
+  const {slot,item}=el.dataset,price=stock(slot,top,sum).find(i=>i[0]===item)[2]
   if(price&&!owned.has(item)){
    if(balance<price)return
    balance-=price;owned.add(item);$('coins').textContent=balance;sfx('win')
@@ -267,6 +274,37 @@ function storyCard(){
  }).join('')}</div><button id="return">Kembali</button></div></section>`
  document.querySelectorAll('.face span').forEach((el,id)=>portrait(el,id,0))
  $('return').onclick=home
+}
+// Progress lives on this device only. The code carries it to another one.
+function backupCard(){
+ leaveHome();say('Simpan baik-baik, ya!')
+ screenEl.innerHTML=`<section class="card"><div class="inner"><h1>Cadangan progres</h1>
+ <p class="lesson">Salin kode dan simpan di catatan. Di HP lain, tempel kodenya di sini, lalu tekan Pulihkan.</p>
+ <textarea id="code" aria-label="Kode progres" placeholder="Tempel kode di sini" spellcheck="false" autocomplete="off"></textarea>
+ <p class="lesson" id="note" aria-live="polite">&nbsp;</p>
+ <div class="results"><button id="copy">Salin kode</button><button id="restore" class="primary">Pulihkan</button></div><button id="return">Kembali</button></div></section>`
+ const code=$('code'),note=t=>{$('note').textContent=t}
+ $('return').onclick=home
+ $('copy').onclick=async()=>{
+  code.value=await pack(state());code.select()
+  let ok=true
+  try{await navigator.clipboard.writeText(code.value)}catch{ok=document.execCommand('copy')}
+  note(ok?'Kode tersalin.':'Salin kode di atas secara manual.')
+ }
+ $('restore').onclick=async()=>{
+  let next
+  try{next=await unpack(code.value)}catch{note('Kode tidak cocok. Pastikan tersalin semua.');return}
+  if($('code')===code)restoreCard(next)
+ }
+}
+function restoreCard(next){
+ const line=(level,sum,coins)=>`<b>Level ${level+1}</b><small>★ ${sum} &nbsp; • &nbsp; ${coins} koin</small>`
+ screenEl.innerHTML=`<section class="card"><div class="inner"><h1>Ganti progres?</h1>
+ <div class="stats swapping"><span>Sekarang${line(top,total(),balance)}</span><span>Dari kode${line(next.top,next.done.reduce((a,n)=>a+(next.stars[n]||1),0),next.balance)}</span></div>
+ <p class="lesson">Progres sekarang akan hilang dan tidak bisa dikembalikan, kecuali kodenya sudah kamu salin.</p>
+ <div class="results"><button id="return">Batal</button><button id="replace" class="primary">Ganti</button></div></div></section>`
+ $('return').onclick=backupCard
+ $('replace').onclick=()=>{localStorage.keburu=JSON.stringify(next);location.reload()}
 }
 // A practice cup on the first board. No clock, coins, records or combo.
 function tutorial(){
@@ -302,7 +340,7 @@ function nextCustomer(){
  round={phase:'order'};arrive('endless-'+endless.turn);begin()
 }
 function comboChip(){return combo>1?` <span class="combo">Combo ×${combo}</span>`:''}
-const starsOf=i=>stars[i]||(done.has(i)?1:0),STEP=88
+const STEP=88
 // A winding path that grows with the player. `from` keeps very long journeys light.
 function menu(e,from=Math.max(0,level-90)){
  leaveHome();main.classList.add('mapping')
@@ -320,7 +358,7 @@ function menu(e,from=Math.max(0,level-90)){
   nodes+=`<button data-level="${i}" class="${i===top?'now':done.has(i)?'complete':''}" style="left:${x(i)}%;top:${y(i)}px" ${i>top?'disabled':''} aria-label="Level ${i+1}${i>top?', terkunci':', '+won+' bintang'}">${i===top?'<span class="face"><span></span></span>':''}${i+1}${won?`<small>${'★'.repeat(won)}<i>${'★'.repeat(3-won)}</i></small>`:(i+1)%10?'':'<small class="gift">+15 🪙</small>'}</button>`
  }
  screenEl.innerHTML=`<section class="map"><div class="levels"><div class="land" style="height:${H}px">${bands}<div class="trail"><svg viewBox="0 0 100 ${H}" preserveAspectRatio="none" aria-hidden="true"><path d="${path}"/><path class="walked" d="${walked}"/></svg>${things}${nodes}${from?'<button id="older">Level sebelumnya</button>':''}</div></div></div>
- <div class="maphead"><button id="return">‹ Kembali</button><span>★ ${Array.from(done,starsOf).reduce((a,n)=>a+n,0)}</span></div></section>`
+ <div class="maphead"><button id="return">‹ Kembali</button><span title="Hadiah bintang berikutnya">★ ${total()} / ${total()-total()%50+50}</span></div></section>`
  const list=document.querySelector('.levels'),here=list.querySelector('[data-level="'+(e===null?from+90:level)+'"]')
  list.scrollTop=here.offsetTop-list.clientHeight/2
  document.querySelectorAll('.map .face span').forEach(el=>portrait(el,top%5,0))
@@ -596,9 +634,12 @@ function end(){
    }
    daily.score=Math.max(daily.score,round.score)
   }else if(!endless){
+   const before=total()
    round.stars=!round.mistakes&&!helped?3:round.mistakes<2?2:1;stars[level]=Math.max(stars[level]||0,round.stars)
    if(!round.replay&&level%10===9){round.gift=15;balance+=15;$('coins').textContent=balance;navigator.storage?.persist?.()}
-   top=Math.max(top,level+1);done.add(level);best[level]=Math.max(best[level]||0,round.score)}
+   top=Math.max(top,level+1);done.add(level);best[level]=Math.max(best[level]||0,round.score)
+   const reached=total()-total()%50;if(reached>before)round.prize='★ '+reached+': <b>'+gift(reached)[1]+'</b> terbuka di Hias kedai'
+  }
   save()
  }else if(!initial.paid){combo=0;save()}
  $('clock').textContent=timeLeft()
@@ -637,15 +678,15 @@ function result(){
  $('cup').hidden=true
  const win=round.phase==='served'
  screenEl.innerHTML=`<section class="card"><div class="inner">
- <div class="label">${today?'HARI INI':'LEVEL '+(level+1)} &nbsp; • &nbsp; ${round.cups===2?'Dua gelas':title()}</div>
+ <div class="${win?'served':''}">${win?drink(round.key,round.recipe,title()):''}<div><div class="label">${today?'HARI INI':'LEVEL '+(level+1)} &nbsp; • &nbsp; ${round.cups===2?'Dua gelas':title()}</div>
  <h1>${win?'Asyik! Makasih!':round.failed?'Belum pas!':'Waktunya habis!'}</h1>
- ${round.stars?`<div class="stars" aria-label="${round.stars} dari 3 bintang">${'<i>★</i>'.repeat(round.stars)}${'<i class="off">★</i>'.repeat(3-round.stars)}</div>`:''}
+ ${round.stars?`<div class="stars" aria-label="${round.stars} dari 3 bintang">${'<i>★</i>'.repeat(round.stars)}${'<i class="off">★</i>'.repeat(3-round.stars)}</div>`:''}</div></div>
  <div class="stats${relax?' three':''}">${relax?'':`<span>Sisa waktu<b>${(round.ms/1000).toFixed(1).replace('.',',')} dtk</b></span>`}<span>Salah<b>${round.mistakes}×</b></span><span>Skor<b>${round.score}</b></span><span>Tip<b>${round.tip} koin</b></span></div>
- ${round.gift?'<div class="lesson"><span class="combo run">Hadiah bab +15 koin</span><br>Baru di toko: <b>'+opening(level+1)[1]+'</b></div>':round.bonus?`<div class="lesson"><span class="combo">Combo ×${round.combo}</span> Bonus +${round.bonus} poin${round.combo>2?', +1 koin':''}</div>`:round.replay?'<div class="lesson">Main ulang hanya menghitung rekor dan bintang.</div>':''}
- ${round.story?`<blockquote class="story">${round.story}<cite>${guests[guestId]}</cite></blockquote>`:`<div class="lesson">${today?daily.date===initial.daily?daily.streak+' hari berturut-turut'+(round.replay?'':' &nbsp; • &nbsp; Hadiah +5 koin'):'Masih bisa dicoba lagi.':'Rekor '+(best[level]||0)}</div>`}
+ ${round.gift?'<div class="lesson"><span class="combo run">Hadiah bab +15 koin</span><br>Baru di toko: <b>'+opening(level+1)[1]+'</b></div>':round.prize&&round.story?'<div class="lesson">'+round.prize+'</div>':round.bonus?`<div class="lesson"><span class="combo">Combo ×${round.combo}</span> Bonus +${round.bonus} poin${round.combo>2?', +1 koin':''}</div>`:round.replay?'<div class="lesson">Main ulang hanya menghitung rekor dan bintang.</div>':''}
+ ${round.story?`<blockquote class="story">${round.story}<cite>${guests[guestId]}</cite></blockquote>`:`<div class="lesson">${round.prize?round.prize:today?daily.date===initial.daily?daily.streak+' hari berturut-turut'+(round.replay?'':' &nbsp; • &nbsp; Hadiah +5 koin'):'Masih bisa dicoba lagi.':'Rekor '+(best[level]||0)}</div>`}
  <div class="results"><button id="retry">Coba lagi</button><button id="next" class="primary">${win?today?'Selesai':'Lanjut':'Pesanan'}</button></div>
  </div></section>`
- main.classList.remove('active');
+ main.classList.remove('active');document.querySelectorAll('.poured').forEach(pour)
  $('retry').onclick=()=>begin()
  $('next').onclick=()=>{
   if(round.phase==='order')return
@@ -663,7 +704,7 @@ function finale(){
  screenEl.innerHTML=`<div class="crowd" aria-hidden="true">${garland('lampu')}${[3,4,0,2,1].map(id=>'<div style="--n:'+id+'"><span></span></div>').join('')}</div>
  <section class="card"><div class="inner"><div class="label">PESTA LEVEL ${level}</div><h1>Kedaimu selalu ramai</h1>
  <p class="lesson">Terima kasih sudah menyeduh dengan sabar. Semua orang punya tempat di sini, dan itu berkat kamu. Besok kedai buka lagi dengan menu baru.</p>
- <div class="stats three"><span>Gelas disajikan<b>${met.reduce((a,n)=>a+n,0)}</b></span><span>Bintang<b>${Array.from(done,starsOf).reduce((a,n)=>a+n,0)}</b></span><span>Cerita<b>${met.reduce((a,n)=>a+milestones.filter(m=>n>=m).length,0)}/${milestones.length*5}</b></span></div>
+ <div class="stats three"><span>Gelas disajikan<b>${met.reduce((a,n)=>a+n,0)}</b></span><span>Bintang<b>${total()}</b></span><span>Cerita<b>${met.reduce((a,n)=>a+milestones.filter(m=>n>=m).length,0)}/${milestones.length*5}</b></span></div>
  <div class="results"><button id="retry">Peta</button><button id="next" class="primary">Lanjut</button></div></div></section>`
  document.querySelectorAll('.crowd span').forEach((el,k)=>portrait(el,[3,4,0,2,1][k],1))
  $('next').onclick=()=>order();$('retry').onclick=()=>{order();menu()}

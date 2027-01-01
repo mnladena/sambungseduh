@@ -149,6 +149,24 @@ const chapterShop=async()=>{
  const wide=await p.evaluate(()=>{const g=document.querySelector('.goods');return g.scrollWidth-g.clientWidth});assert.ok(wide<=0,'shop scrolls sideways')
  await p.click('#return');await p.click('#play');await p.click('#go');await p.fits();await p.shot('painted');assert.ok(await p.evaluate(()=>document.querySelector('#ornament').naturalWidth>0));assert.deepEqual(p.errors,[])
 }
+// Invented drinks are drawn, stars open rooms and coasters, and progress moves between devices as a code.
+const stars=async()=>{
+ const done=[...Array(98).keys()],p=await open({level:98,top:98,done,stars:Object.fromEntries(done.slice(0,50).map(i=>[i,2])),balance:100,starSeen:100,relax:true,stay:true})
+ const ink=()=>p.evaluate(()=>{const c=document.querySelector('.poured'),s=document.createElement('canvas');s.width=s.height=1;return [c.dataset.mix,c.getContext('2d')&&c.width]}),box=q=>p.locator(q).boundingBox()
+ await p.click('#play');await p.fits();assert.equal((await ink())[1],400);await p.shot('drawn-order')
+ await p.click('#go');await p.ready();await p.serve();await p.waitForSelector('.stars');await p.fits();assert.match(await p.innerText('.inner'),/150: Tepi laut terbuka/);assert.equal(await p.locator('.served .poured').count(),1)
+ const a=await box('.served .drink'),z=await box('.served .stars');assert.ok(a.x+a.width<=z.x+4,'drink covers the stars');await p.shot('drawn-result')
+ await p.click('#logo');assert.equal(await p.locator('#shop.news').count(),1);await p.click('#shop');await p.fits()
+ assert.equal(await p.locator('[data-item=bersalju]').count(),0);await p.click('[data-item=laut]');await p.click('[data-item=t100]');assert.deepEqual((await p.saved()).worn,{suasana:'laut',tatakan:'t100'});assert.match(await p.evaluate(()=>getComputedStyle(document.querySelector('#cafe')).backgroundImage),/warung-laut/)
+ await p.click('#return');assert.equal(await p.locator('#shop.news').count(),0)
+ // The code goes to a fresh device. A broken one changes nothing.
+ await p.click('#backup');await p.fits();await p.click('#copy');await p.waitForFunction(()=>/^SS/.test(document.querySelector('#code').value));const code=await p.inputValue('#code'),from=await p.saved()
+ await p.shot('backup');const q=await open({level:2,balance:5,stay:true});await q.click('#backup');await q.fill('#code',code.slice(0,-25));await q.click('#restore');await q.waitForFunction(()=>/tidak cocok/.test(document.querySelector('#note').textContent));assert.equal((await q.saved()).balance,5)
+ await q.fill('#code',code);await q.click('#restore');await q.waitForSelector('#replace');await q.fits();await q.shot('restore');await q.click('#return');assert.equal((await q.saved()).balance,5)
+ await q.fill('#code',code);await q.click('#restore');await q.click('#replace');await q.waitForFunction(()=>/Level 100/.test(document.querySelector('#play')?.textContent));const to=await q.saved()
+ for(const k of ['top','balance','stars','worn','met','done'])assert.deepEqual(to[k],from[k],k)
+ assert.deepEqual([p.errors,q.errors],[[],[]])
+}
 const extras=async()=>{
  const p=await open({level:60,top:60,balance:100,met:[1,0,0,0,0],stay:true}),box=q=>p.evaluate(q=>[...document.querySelectorAll(q)].map(e=>{const b=e.getBoundingClientRect();return [b.left,b.top,b.right,b.bottom]}),q)
  // Shop: pay once, wear, survive a reload.
@@ -215,7 +233,7 @@ const beyond=levels=>async()=>{
  }
  assert.deepEqual(p.errors,[])
 }
-const scenes={map,farA:beyond([80,90,101]),farB:beyond([110,120,130]),farC:beyond([140,151,1100]),twoCups,changes,endless,edges,habits,titleScreen,tutorial,extras,chapterShop,ending}
+const scenes={map,farA:beyond([80,90,101]),farB:beyond([110,120,130]),farC:beyond([140,151,1100]),twoCups,changes,endless,edges,habits,titleScreen,tutorial,extras,chapterShop,stars,ending}
 const queue=(process.argv[5]||process.env.SCENES)?.split(',')||Object.keys(scenes)
 // Three pages at a time keep the clock honest on slower machines.
 try{await Promise.all([1,2,3].map(async()=>{while(queue.length)await scenes[queue.shift()]()}));console.log('OK: two cups, changed order, endless',width)}finally{await browser.close()}
