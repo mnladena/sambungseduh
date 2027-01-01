@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {recipes,makeBoard,tutorial,extend,matches,release,createLevel,startRound,submit,reward,solve,nextCup,covered,twistState,applyTwist,createEndless,createDaily,routes,tick,seeded,columns} from '../puzzle.mjs'
+import {opening,stock,tray,shop} from '../kedai.mjs'
 const fresh=()=>startRound(createLevel(0),0)
 test('9 recipes, 1000 boards each',()=>{
  for(const recipe of Object.values(recipes)){
@@ -144,6 +145,14 @@ test('levels go on forever: same board every time, always solvable, rules by cha
   if(o.second){const s=startRound(o,0),n=nextCup(submit(s,s.route,true,1000),s.route);assert.ok(matches(n.board,n.recipe,n.route))}
   if(o.twist){const c=applyTwist(startRound(o,0));assert.ok(matches(c.board,c.recipe,c.route))}
  }
+})
+test('shop: every tenth level opens exactly one new thing, forever',()=>{
+ const ids=new Set(),names=new Set()
+ for(let l=10;l<=3000;l+=10){
+  const i=opening(l);assert.ok(i&&i[2]>0&&i[3]===l);ids.add(i[0]);names.add(i[1])
+  const all=t=>shop.flatMap(s=>stock(s.slot,t)).length;if(l<400)assert.equal(all(l)-all(l-1),1,'level '+l)
+ }
+ assert.equal(ids.size,300);assert.equal(names.size,300);assert.equal(opening(0),null);assert.equal(tray(10).hue,128)
 })
 test('daily order: same for everyone on a date, different on the next',()=>{
  assert.deepEqual(createDaily('2027-01-01'),createDaily('2027-01-01'));const seen=new Set()

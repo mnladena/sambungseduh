@@ -1,8 +1,37 @@
-// What coins buy. The first item of each slot is free. Pictures come from tools/kedai.py and tools/hiasan.py.
+// What coins buy: [id, name, price, levels to finish first]. The first item of each slot is free.
+// Pictures come from tools/kedai.py and tools/hiasan.py.
 export const shop=[
- {slot:'meja',name:'Meja bar',items:[['','Kosong',0],['vas','Vas bunga',15],['radio','Radio',30],['kaktus','Si Kaktus',40],['kucing','Si Oyen',60],['kue','Kue stroberi',80]]},
- {slot:'dinding',name:'Dinding',items:[['','Polos',0],['bendera','Bendera',20],['lampu','Lampu hias',25]]},
- {slot:'suasana',name:'Suasana',items:[['pagi','Pagi',0],['senja','Senja',40],['hujan','Hujan',60],['malam','Malam',80]]}
+ {slot:'meja',name:'Meja bar',items:[['','Kosong',0],['vas','Vas bunga',15],['radio','Radio',30],['kaktus','Si Kaktus',40],['kucing','Si Oyen',60],['kue','Kue stroberi',80],['seduh','Seduh manual',45,30],['gramofon','Gramofon',50,50],['salju','Bola salju',60,80],['koki','Si Koki',60,110]]},
+ {slot:'dinding',name:'Dinding',items:[['','Polos',0],['bendera','Bendera',20],['lampu','Lampu hias',25],['bintang','Bintang',30,20],['daun','Daun rambat',50,60],['hati','Hati',50,100]]},
+ {slot:'suasana',name:'Suasana',items:[['pagi','Pagi',0],['senja','Senja',40],['hujan','Hujan',60],['malam','Malam',80]]},
+ {slot:'nampan',name:'Nampan',items:[['','Kayu',0]]}
+]
+// Every tenth level opens one thing. Where no handmade item is due, the cafe paints a new tray, without end.
+const paints=[['Pandan',128],['Stroberi',348],['Laut',205],['Kunyit',40],['Lavender',265],['Toska',172],['Jeruk',22],['Teratai',318],['Zaitun',75],['Langit',222],['Anggur',290],['Bata',8]]
+const patterns=['','garis','bintik','kotak'],crafted=shop.flatMap(s=>s.items.map(i=>i[3]).filter(Boolean))
+// Painted tray of a level: its number tells colour and pattern.
+export function tray(level){
+ const n=level/10-1-crafted.filter(l=>l<level).length,[name,hue]=paints[n%12],lap=Math.floor(n/48),pattern=Math.floor(n/12)%4
+ return {item:['n'+level,[name,patterns[pattern],lap?lap+1:''].filter(Boolean).join(' '),Math.min(50,25+n*5),level],hue:(hue+lap*15)%360,pattern}
+}
+// The thing that opens once this many levels are done.
+export function opening(level){
+ for(const s of shop)for(const i of s.items)if(i[3]===level)return i
+ return level&&level%10===0?tray(level).item:null
+}
+// Everything a slot sells so far, the newest painted tray first.
+export function stock(slot,top){
+ const items=shop.find(s=>s.slot===slot).items.filter(i=>(i[3]||0)<=top)
+ if(slot==='nampan')for(let l=10;l<=top;l+=10)if(!crafted.includes(l))items.splice(1,0,tray(l).item)
+ return items
+}
+// What each customer says when the cup is right.
+export const thanks=[
+ ['Makasih!','Pas di lidah!','Wah, aku jadi dapat ide!'],
+ ['Makasih, Kak!','Gas lagi, nih!','Segar! Siap antar lagi.'],
+ ['Makasih!','Rapi sekali.','Nah, ini baru pas.'],
+ ['Makasih, Mas!','Seperti biasa, enak.','Hangat sampai hati.'],
+ ['Makasih, Nak!','Wah, juara!','Besok saya ke sini lagi.']
 ]
 // Each customer tells the next part after this many orders.
 export const milestones=[2,5,9,12,15]

@@ -24,6 +24,7 @@ Pada level 1, mulai di kiri atas, geser ke kanan satu petak lalu turun satu peta
 - index.html dan style.css memuat tata letak responsif, wajah pelanggan, dan papan.
 - sw.js dan manifest.webmanifest membuat versi web bisa dipasang di HP dan dimainkan offline. Tombol Back di HP menjeda permainan, lalu kembali ke layar judul.
 - kedai.mjs berisi barang di Hias kedai serta cerita pelanggan. Cerita terbuka setelah 2, 5, 9, 12, dan 15 pesanan per pelanggan.
+- Setiap 10 level membuka satu barang baru di Hias kedai: pajangan, hiasan dinding, atau nampan. Warna dan motif nampan dibuat otomatis, jadi barang baru tidak pernah habis.
 - Pesanan Hari Ini: satu papan yang sama untuk semua orang pada tanggal yang sama, hadiah 5 koin sekali sehari.
 - tools/kedai.py merender latar kedai dari sudut pandang barista (pagi, senja, malam) dan tools/hiasan.py merender pajangan meja, keduanya dengan Blender 5.
 - Petunjuk (ikon lampu) menyalakan jalur satu bahan demi satu bahan. Gratis di Santai, 5 detik saat memakai waktu.
@@ -37,11 +38,11 @@ Pada level 1, mulai di kiri atas, geser ke kanan satu petak lalu turun satu peta
 - build.mjs membundel modul ke app.js dan menyalin distribusi offline ke dist.
 - Untuk membangun dari sumber, gunakan Node 22, npm ci, npm run build. Gunakan npm test untuk tes logika dan npm run test:browser untuk tes interaksi dengan Chrome terpasang.
 - Pesanan berubah sekali saat sisa 15 detik (mode Santai: setelah 5 detik), menunggu usapan selesai. Dua gelas mendapat tambahan 50 poin dan tip dua kali lipat.
-- Endless: waktu turun dari 30 ke 15 detik dan berakhir saat waktu habis. Rekornya terpisah. Mode Santai tidak mencatat rekor.
-- Sifat pelanggan muncul di level 11–20, 41–50, dan di Endless setelah 11 pesanan:
+- Kejar waktu (di layar judul): pelanggan datang terus, waktu turun dari 30 ke 15 detik, dan sesi berakhir saat waktu habis. Mode ini selalu memakai waktu, juga saat Santai aktif. Rekornya terpisah.
+- Sifat pelanggan muncul di level 11–20, 41–50, dan di Kejar waktu setelah 11 pesanan:
   - Laras, Si Pelupa: resep tertutup setelah 3 detik, ketuk untuk mengintip.
   - Dimas, Si Buru-buru: waktu dipotong 5 detik, minimal 15 detik.
-  - Nisa, Si Perfeksionis: sekali salah langsung gagal. Di Endless, pelanggan berikutnya tetap datang.
+  - Nisa, Si Perfeksionis: sekali salah langsung gagal. Di Kejar waktu, pelanggan berikutnya tetap datang.
   - Pak Joko, Si Langganan: memesan racikan terakhir yang berhasil disajikan. Resep tampil jika belum ada riwayat.
   - Bu Sari, Si Sultan: dua gelas, tip dua kali lipat.
   - Si Labil: siapa pun di level 21–30, pesanannya berubah sekali.

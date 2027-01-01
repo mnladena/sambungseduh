@@ -458,9 +458,6 @@ main:not(.reduced,.paused) .ghost{animation:show 2.6s ease-in-out infinite}
 /* Decoration */
 #cafe[data-mood=senja]{background-image:url(assets/warung-senja.webp)}
 #cafe[data-mood=malam]{background-image:url(assets/warung-malam.webp)}
-#ornament{position:absolute;left:35%;bottom:1.5%;width:11%;pointer-events:none}
-#ornament.vas{width:9%;left:38%}
-#ornament.radio{width:9.5%;left:37.5%}
 .bendera i{width:clamp(20px,3.4vw,46px);aspect-ratio:.85;border-radius:0;clip-path:polygon(0 0,100% 0,50% 100%);box-shadow:none;background:linear-gradient(#fff3,#0001),#8fb58c}
 .bendera i:nth-of-type(3n+1){background:linear-gradient(#fff3,#0001),#f2c25d}
 .bendera i:nth-of-type(3n){background:linear-gradient(#fff3,#0001),#fbe9cd}
@@ -492,9 +489,6 @@ main:not(.reduced,.paused) .ghost{animation:show 2.6s ease-in-out infinite}
 .more #today{background:#ffd0b5;color:#9a3f22}
 .more #stories{background:#f7dcd6;color:#8c3f3f}
 @media(max-aspect-ratio:6/5){
- #ornament{left:1%;width:25%;bottom:9%}
- #ornament.vas{left:1%;width:20%}
- #ornament.radio{left:1%;width:22%}
  .more{width:min(92vw,52dvh);bottom:3dvh}
  .more button{min-height:44px;font-size:14.5px}
  #play{bottom:calc(3dvh + 110px);min-height:54px}
@@ -536,8 +530,6 @@ html{background:#dd9064;overscroll-behavior:none}
 main{--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);margin:var(--t) env(safe-area-inset-right,0px) var(--b) env(safe-area-inset-left,0px);height:calc(100dvh - var(--t) - var(--b))}
 body{background:#dd9064;-webkit-tap-highlight-color:transparent}
 #cafe[data-mood=hujan]{background-image:url(assets/warung-hujan.webp)}
-#ornament.kaktus{width:9%;left:38%}
-#ornament.kue{width:11%;left:36%}
 /* Hint button beside the message */
 .foot{display:flex;align-items:center;gap:2cqw;margin-top:4cqw}
 .foot .tip{flex:1;margin:0}
@@ -563,7 +555,6 @@ main:not(.reduced) .crowd span{animation:party 1.3s calc(var(--n)*-.37s) ease-in
  .crowd>div:not(.lights){width:min(36%,24dvh)}
  .crowd>div:nth-of-type(2){left:16%;bottom:30%}.crowd>div:nth-of-type(3){left:50%;bottom:30%}
  .crowd>div:nth-of-type(4){left:1%}.crowd>div:nth-of-type(5){left:32%}.crowd>div:nth-of-type(6){left:63%}
- #ornament.kaktus{left:1%;width:20%}#ornament.kue{left:1%;width:25%}
 }
 /* Big tray: 4 x 5 tiles in the same space */
 .board.big{grid-template-columns:repeat(4,1fr);grid-auto-rows:max(calc(46px + var(--gutter)),16.6cqw);--gutter:clamp(6px,1.9cqw,10px)}
@@ -608,3 +599,22 @@ main:not(.reduced) .now .face{animation:beat 1.8s ease-in-out infinite}
 .maphead span{color:#8a4a12;background:linear-gradient(#ffeebf,#ffd27a);box-shadow:var(--shadow)}
 @media(max-aspect-ratio:6/5){.maphead{flex-direction:column;top:12px;align-items:flex-start}}
 @media(min-aspect-ratio:121/100) and (max-height:540px){.board.big{grid-auto-rows:max(42px,15.5cqw)}}
+/* Painted trays and the other things that open chapter by chapter */
+.painted .board{background:var(--pattern),linear-gradient(145deg,hsl(var(--h) 36% 42%),hsl(var(--h) 40% 30%));box-shadow:inset 0 1cqw 1.5cqw hsl(var(--h) 45% 14%/.4),0 0 0 1.25cqw hsl(var(--h) 36% 46%),0 1.55cqw 0 1.25cqw hsl(var(--h) 42% 26%),0 3cqw 2.6cqw #471a1d77}
+.painted .board .tile.hole{background:hsl(var(--h) 38% 17%)}
+.goods i,.goods img{display:block;height:40px;margin:0 auto 3px}
+.goods img{max-width:100%;object-fit:contain}
+.goods i{width:46px;border-radius:9px;background:linear-gradient(145deg,#81493c,#65332c);box-shadow:0 3px 0 #0003,inset 0 1px 2px #fff6}
+.goods i.painted{background:var(--pattern),linear-gradient(145deg,hsl(var(--h) 36% 42%),hsl(var(--h) 40% 30%))}
+.bintang i{width:clamp(18px,2.9vw,40px);aspect-ratio:1;border-radius:0;box-shadow:none;background:linear-gradient(#ffe48d,#f3ad38);clip-path:polygon(50% 0,64% 32%,98% 36%,73% 60%,80% 95%,50% 77%,20% 95%,27% 60%,2% 36%,36% 32%)}
+.daun i{width:clamp(18px,2.8vw,40px);aspect-ratio:.8;border-radius:8% 90% 8% 90%;box-shadow:none;background:linear-gradient(135deg,#9cc65a,#4f8f45);rotate:45deg}
+.daun i:nth-of-type(2n){rotate:12deg;scale:.8;background:linear-gradient(135deg,#84b54f,#3f7d3e)}
+.daun path{stroke:#5b7d3a}
+.hati i{width:clamp(18px,2.8vw,40px);aspect-ratio:1.1;border-radius:0;box-shadow:none;background:linear-gradient(#f7a19a,#dc5f63);clip-path:polygon(50% 98%,6% 52%,2% 28%,14% 8%,32% 4%,50% 20%,68% 4%,86% 8%,98% 28%,94% 52%)}
+.hati i:nth-of-type(2n){background:linear-gradient(#fff0dc,#f3cfae)}
+.news{position:relative}
+.news:after{content:'';position:absolute;right:-3px;top:-4px;width:15px;height:15px;border:3px solid #fff6df;border-radius:50%;background:#dc4f37}
+/* Things on the bar share one scale, measured against the coffee glass. --w is the picture width in % of the cafe. */
+#ornament{position:absolute;left:43.5%;bottom:3%;width:calc(var(--w)*1%);translate:-50%;pointer-events:none}
+#ornament.kaktus{--w:6.6}#ornament.salju{--w:6.9}#ornament.koki{--w:10.0}#ornament.radio{--w:9.4}#ornament.kue{--w:11.4}#ornament.seduh{--w:11.0}#ornament.vas{--w:9.4}#ornament.kucing{--w:14.8}#ornament.gramofon{--w:12.1}
+@media(max-aspect-ratio:6/5){#ornament{left:12%;bottom:10%;width:calc(var(--w)*2.06%)}#ornament.kucing{left:14%}}

@@ -68,7 +68,7 @@ const changes=async()=>{
  await p.serve();await p.waitForSelector('#retry');assert.equal((await p.saved()).balance,3);assert.deepEqual(p.errors,[])
 }
 const endless=async()=>{
- const p=await open({level:3,balance:0});const logo=await p.locator('.logo').boundingBox(),wallet=await p.locator('#wallet').boundingBox();if(wallet)assert.ok(logo.x+logo.width<=wallet.x,'logo touches the coins')
+ const p=await open({level:3,balance:0,relax:true,stay:true});const logo=await p.locator('.logo').boundingBox(),wallet=await p.locator('#wallet').boundingBox();if(wallet&&logo)assert.ok(logo.x+logo.width<=wallet.x,'logo touches the coins')
  await p.click('#endless');await p.fits();await p.shot('endless-card')
  await p.click('#go')
  for(let n=0;n<4;n++){await p.ready();if(n===3){await p.fits();await p.shot('endless-play')}await p.serve();if(n<3)await p.tip('Pesanan baru')}
@@ -76,12 +76,12 @@ const endless=async()=>{
  assert.match(await p.innerText('#home'),/Selesai \(combo putus\)/);await p.click('#home')
  await p.fits();await p.shot('endless-result')
  const s=await p.saved();assert.equal(s.record.served,4);assert.ok(s.record.score>4*170+120);assert.equal(s.balance,4+4+5+5);assert.equal(s.combo,0);assert.deepEqual(s.done,[])
- await p.click('#next');await p.click('#levels');await p.fits();await p.shot('levels')
+ await p.click('#next');assert.equal(await p.locator('.title').count(),1);await p.click('#levels');await p.fits();await p.shot('levels')
  await p.click('[data-level="49"]');assert.match(await p.innerText('#levels'),/50/)
  assert.deepEqual(p.errors,[])
 }
 const edges=async()=>{
- const p=await open({level:3,balance:0,combo:3});await p.click('#endless');await p.click('#go')
+ const p=await open({level:3,balance:0,combo:3,relax:true,stay:true});await p.click('#endless');await p.click('#go')
  // Losing focus during the intro pauses as soon as the clock would start.
  await p.evaluate(()=>window.dispatchEvent(new Event('blur')));await p.waitForSelector('dialog[open]')
  assert.equal(await p.innerText('#clock'),'00:30');await p.click('#resume');await p.ready();await p.serve()
@@ -94,7 +94,7 @@ const edges=async()=>{
  await p.serve();await p.tip('Pesanan baru');await p.ready();await p.click('#pause');await p.shot('pause');await p.click('#quit');assert.equal(await p.locator('.title').count(),1);assert.equal((await p.saved()).record.served,1);assert.deepEqual(p.errors,[])
 }
 const habits=async()=>{
- const p=await open({level:10,relax:true}),pick=async n=>{await p.click('#levels');await p.click('[data-level="'+n+'"]')}
+ const p=await open({level:10,top:20,relax:true}),pick=async n=>{await p.click('#levels');await p.click('[data-level="'+n+'"]')}
  assert.match(await p.innerText('.label'),/Si Pelupa/);await p.fits();await p.shot('habit-order');await p.click('#go')
  assert.equal(await p.locator('.target .covered').count(),0);await p.waitForSelector('.target .covered',{timeout:9000});await p.fits();await p.shot('covered')
  await p.click('#peek');await p.waitForSelector('.target .covered',{state:'detached',timeout:2000})
@@ -138,8 +138,19 @@ const tutorial=async()=>{
  await p.click('#next');assert.equal(await p.locator('#go').count(),0);assert.equal(await p.locator('.leaving').count(),1);await p.ready();assert.match(await p.innerText('#combo'),/Level 2/);assert.ok(await p.locator('#clock').isHidden());await p.fits();await p.shot('straight')
  await p.click('#pause');await p.click('#quit');assert.equal(await p.locator('.title').count(),1);assert.ok(await p.locator('#title').isHidden());await p.click('#play');await p.click('#title');await p.click('#how');await p.click('#skip');assert.match(await p.innerText('#levels'),/Level 2/);assert.deepEqual(p.errors,[])
 }
+// One thing opens per chapter, without end.
+const chapterShop=async()=>{
+ const p=await open({level:9,top:9,done:[...Array(9).keys()],seen:9,balance:100,relax:true,stay:true})
+ assert.equal(await p.locator('#shop.news').count(),0);await p.click('#shop');assert.equal(await p.locator('[data-item=n10]').count(),0);assert.match(await p.innerText('.inner'),/Level 10 membuka Pandan/);await p.click('#return')
+ await p.click('#play');await p.click('#go');await p.ready();await p.serve();await p.waitForSelector('.stars');assert.match(await p.innerText('.inner'),/Baru di toko: Pandan/);await p.fits();await p.shot('gift')
+ await p.click('#logo');assert.match(await p.innerText('#play'),/Level 11/);assert.equal(await p.locator('#shop.news').count(),1);await p.shot('news');await p.click('#shop');await p.click('[data-item=n10]');const s=await p.saved();assert.deepEqual([s.worn.nampan,s.seen],['n10',10])
+ await p.click('#return');assert.equal(await p.locator('#shop.news').count(),0);await p.evaluate(()=>localStorage.keburu=JSON.stringify({...JSON.parse(localStorage.keburu),top:430,level:90,balance:9999}));await p.reload()
+ await p.click('#shop');await p.fits();await p.shot('shop-late');for(const id of ['salju','daun','n370'])await p.click('[data-item='+id+']');await p.shot('shop-trays')
+ const wide=await p.evaluate(()=>{const g=document.querySelector('.goods');return g.scrollWidth-g.clientWidth});assert.ok(wide<=0,'shop scrolls sideways')
+ await p.click('#return');await p.click('#play');await p.click('#go');await p.fits();await p.shot('painted');assert.ok(await p.evaluate(()=>document.querySelector('#ornament').naturalWidth>0));assert.deepEqual(p.errors,[])
+}
 const extras=async()=>{
- const p=await open({level:60,balance:100,met:[1,0,0,0,0],stay:true}),box=q=>p.evaluate(q=>[...document.querySelectorAll(q)].map(e=>{const b=e.getBoundingClientRect();return [b.left,b.top,b.right,b.bottom]}),q)
+ const p=await open({level:60,top:60,balance:100,met:[1,0,0,0,0],stay:true}),box=q=>p.evaluate(q=>[...document.querySelectorAll(q)].map(e=>{const b=e.getBoundingClientRect();return [b.left,b.top,b.right,b.bottom]}),q)
  // Shop: pay once, wear, survive a reload.
  await p.click('#shop');await p.fits();for(const id of ['kucing','lampu'])await p.click('[data-item='+id+']')
  let s=await p.saved();assert.equal(s.balance,15);assert.ok(await p.locator('[data-item=malam]').isDisabled());await p.shot('shop')
@@ -155,7 +166,7 @@ const extras=async()=>{
  const before=await p.saved();await p.click('#today');await p.fits();await p.shot('daily-order');await p.click('#go');await p.fits();await p.serve();await p.waitForSelector('#next');await p.fits();await p.shot('daily-result')
  s=await p.saved();assert.equal(s.daily.streak,1);assert.ok(s.balance>=before.balance+9);assert.deepEqual(s.done,before.done);assert.equal(s.level,before.level)
  await p.click('#next');assert.match(await p.innerText('#today'),/✓/);await p.click('#today');await p.click('#go');await p.serve();await p.waitForSelector('#next');assert.equal((await p.saved()).balance,s.balance)
- await p.click('#next');await p.click('#play');assert.match(await p.innerText('#levels'),/Level 61/);assert.deepEqual(p.errors,[])
+ await p.click('#next');await p.click('#play');assert.match(await p.innerText('#levels'),/Level 62/);assert.deepEqual(p.errors,[])
 }
 const ending=async()=>{
  // Hints: free in relaxed mode, one ingredient at a time, and following them serves the drink.
@@ -204,7 +215,7 @@ const beyond=levels=>async()=>{
  }
  assert.deepEqual(p.errors,[])
 }
-const scenes={map,farA:beyond([80,90,101]),farB:beyond([110,120,130]),farC:beyond([140,151,1100]),twoCups,changes,endless,edges,habits,titleScreen,tutorial,extras,ending}
+const scenes={map,farA:beyond([80,90,101]),farB:beyond([110,120,130]),farC:beyond([140,151,1100]),twoCups,changes,endless,edges,habits,titleScreen,tutorial,extras,chapterShop,ending}
 const queue=(process.argv[5]||process.env.SCENES)?.split(',')||Object.keys(scenes)
 // Three pages at a time keep the clock honest on slower machines.
 try{await Promise.all([1,2,3].map(async()=>{while(queue.length)await scenes[queue.shift()]()}));console.log('OK: two cups, changed order, endless',width)}finally{await browser.close()}
