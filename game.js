@@ -1,5 +1,5 @@
 import {createLevel,createEndless,createDaily,nextCup,twistState,applyTwist,covered,startRound,tick,submit,reward,extend,matches} from './puzzle.mjs'
-import {createGlass,showGuest,pose as portrait} from './customer.mjs'
+import {createGlass,showGuest,snapshot,pose as portrait} from './customer.mjs'
 import {play,renderMusic} from './sound.mjs'
 import {glove,raiseGlove} from './cursor.mjs'
 import {createSparks} from './sparks.mjs'
@@ -82,12 +82,13 @@ function say(line){
  bubble.textContent=line
  bubble.classList.remove('pop');void bubble.offsetWidth;bubble.classList.add('pop')
 }
+const request=()=>habit()?.[2]||(initial.second?'Dua gelas, ya!':names[initial.key]+' satu, ya!')
 function expression(state){
  pose=state
  $('counter').classList.remove('pleased')
  if(state!=='wait'&&state!=='impatient')$('counter').classList.remove('ready','watching')
  showGuest(guestId,pose,guests[guestId])
- const line={order:habit()?.[2]||(initial.second?'Dua gelas, ya!':names[initial.key]+' satu, ya!'),wait:'Aku tunggu, ya.',impatient:'Sebentar lagi?',timeout:'Waktunya habis!',happy:'Makasih!'}[state]
+ const line={order:request(),wait:request(),impatient:'Sebentar lagi?',timeout:'Waktunya habis!',happy:'Makasih!'}[state]
  say(line)
 }
 function motion(){
@@ -125,7 +126,7 @@ function order(fresh=true){
  guestId=today?+initial.daily.slice(-2)%5:level%5
  $('cup').hidden=true
  $('coins').textContent=balance
- expression('order');arrive((today?'hari':level)+'-'+guestId)
+ arrive((today?'hari':level)+'-'+guestId);expression('order')
  const seat=`Pesanan ${guests[guestId]}${habit()?` <span class="trait">${habit()[0]}</span>`:''}${comboChip()}`,secret=initial.hide==='usual'
  screenEl.innerHTML=`<section class="card ticket">
  <div class="meta">${today?'<button id="return">‹ Kembali</button>':`<button id="levels" title="Pilih level" aria-label="Pilih level"><svg viewBox="0 0 20 20" fill="currentColor"><rect width="8" height="8" rx="2"/><rect x="11" width="8" height="8" rx="2"/><rect y="11" width="8" height="8" rx="2"/><rect x="11" y="11" width="8" height="8" rx="2"/></svg>Level ${level+1}</button>
@@ -138,7 +139,7 @@ function order(fresh=true){
  if(today)$('return').onclick=home
  else{$('levels').onclick=menu;$('endless').onclick=endlessCard}
  $('mode').onclick=()=>{relax=!relax;save();order(false)}
- $('go').onclick=begin
+ $('go').onclick=()=>begin()
 }
 function modeButton(time){
  return `<button id="mode" aria-label="Ganti batas waktu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><circle cx="12" cy="13" r="9"/><path d="M12 13V7m-4-6h8"/></svg>${relax?'Santai':time+' <b>+1🪙</b>'}</button>`
@@ -171,12 +172,23 @@ function home(){
  $('endless').onclick=endlessCard
  $('levels').onclick=menu
 }
-$('logo').onclick=home
+$('logo').onclick=$('title').onclick=home
 // The customer walks over from the door, unless this one is already at the bar.
 function arrive(who){
  if(here===who)return
+ // The next customer waits until the last one has made room.
+ $('counter').classList.toggle('late',here!==null)
+ if(here!==null&&!reduced)leave()
  here=who;$('counter').classList.remove('enter')
  if(!reduced){void $('counter').offsetWidth;$('counter').classList.add('enter')}
+}
+// The last customer steps back from the bar and walks off past the window.
+function leave(){
+ const box=$('guest').querySelector('canvas').getBoundingClientRect(),room=$('cafe').getBoundingClientRect(),copy=snapshot(),way=document.createElement('div')
+ if(!copy.width)return
+ copy.style.cssText='left:'+(box.left-room.left)+'px;top:'+(box.top-room.top)+'px;width:'+box.width+'px;height:'+box.height+'px'
+ way.className='leaving';way.append(copy);$('cafe').insertBefore(way,$('counter'))
+ setTimeout(()=>way.remove(),950)
 }
 for(const type of ['animationend','animationcancel'])$('counter').addEventListener(type,e=>{if(e.animationName==='walkin'&&!$('counter').getAnimations().some(a=>a.animationName==='walkin'))$('counter').classList.remove('enter')})
 function dateKey(date=new Date()){return date.toLocaleDateString('sv')}
@@ -253,7 +265,7 @@ function startEndless(){
 function nextCustomer(){
  guestId=endless.turn++%5
  initial=createEndless(endless.served,Math.random,usual,guestId)
- round={phase:'order'};here=null;arrive('endless');begin()
+ round={phase:'order'};arrive('endless-'+endless.turn);begin()
 }
 function comboChip(){return combo>1?` <span class="combo">Combo ×${combo}</span>`:''}
 function menu(){
@@ -269,12 +281,13 @@ function menu(){
  $('return').onclick=()=>back()
  document.querySelectorAll('[data-level]').forEach(el=>el.onclick=()=>{level=+el.dataset.level;save();order()})
 }
-function begin(){
+// `straight` starts without the order card, so a new habit is explained on the board instead.
+function begin(straight){
  if(round.phase==='playing'||round.phase==='between')return
  clearTimeout(delay);clearTimeout(feedback)
  path=[];active=null;$('cup').hidden=false
  main.classList.add('active');$('pause').hidden=guide
- screenEl.innerHTML=`<div id="clock" class="clock"></div><div id="combo"></div>
+ screenEl.innerHTML=`<div id="clock" class="clock"${relax&&!guide?' hidden':''}></div><div id="combo"></div>
  <section class="play"><div id="target" class="target"></div>
  <div class="board" id="board" aria-label="Papan bahan">${initial.board.map((k,i)=>`<div data-i="${i}" class="tile ${k}" aria-label="${ingredients[k]}"></div>`).join('')}<div id="trace" aria-hidden="true"></div><canvas id="sparks" data-live="0" aria-hidden="true"></canvas>${guide?`<div class="ghost" aria-hidden="true"><img src="assets/sarung.png" alt=""></div>
  <div class="coach"><p>Ini resepnya. Sambung bahan <b>dari kiri ke kanan</b>.</p><div><button id="skip">Lewati</button><button id="got" class="primary">Coba</button></div></div>`:''}</div>
@@ -288,9 +301,9 @@ function begin(){
  round=startRound(initial,performance.now(),relax||guide)
  waitingSince=performance.now();wantPause=false;shut=covered(round)
  tickets();chips();expression('wait');draw();message()
- if(endless){
+ if(endless||straight&&(habit()||!relax)){
   // A short breath to read the new ticket. The clock waits.
-  expression('order');sfx('bell');message(habit()?habit()[0]+': '+rule():relax||!endless.served?'Pesanan baru datang.':'Pesanan baru: '+initial.seconds+' detik.')
+  expression('order');sfx('bell');message(habit()?habit()[0]+': '+rule():relax||endless&&!endless.served?'Pesanan baru datang.':'Pesanan baru: '+initial.seconds+' detik.')
   freeze(habit()?2200:1100,()=>message())
  }
  if(guide){
@@ -302,7 +315,7 @@ function begin(){
  loop()
 }
 function chips(){
- $('combo').innerHTML=guide?'':(endless?'<span class="combo run">Skor '+endless.score+'</span>':'')+comboChip()
+ $('combo').innerHTML=guide?'':(endless?'<span class="combo run">Skor '+endless.score+'</span>':'<span class="place">'+(today?'Hari ini':'Level '+(level+1))+'</span>')+comboChip()
 }
 function tickets(){
  const now='<div class="slip active"><strong>'+title()+'</strong>'+recipe(round.recipe,shut)+'</div>'
@@ -407,7 +420,7 @@ function update(){
  const pleased=!urgent&&!path.length&&seconds>=5&&seconds<7
  $('counter').classList.toggle('pleased',pleased)
  const line=urgent?'Sebentar lagi?':$('counter').classList.contains('ready')?'Wah, sudah pas!':
-  path.length?'Hmm…':seconds<5?habit()?.[2]||'Aku tunggu, ya.':seconds<11?'Wanginya enak!':'Sudah hampir siap?'
+  path.length?'Hmm…':seconds<5?request():seconds<11?'Wanginya enak!':'Sudah hampir siap?'
  say(line)
  return true
 }
@@ -496,6 +509,7 @@ function up(e){
  if(round.mistakes>before){
   const broken=combo>1&&!initial.paid
   if(!initial.paid){combo=0;save();chips()}
+  $('board').classList.remove('oops');void $('board').offsetWidth;$('board').classList.add('oops')
   sfx('wrong');message((round.relax?'Urutan belum cocok.':'Urutan salah. −2 detik.')+(broken?' Combo putus.':round.relax?' Coba lagi.':''))
   feedback=setTimeout(()=>{if(round.phase==='playing'&&active===null)message()},1200)
  }else message()
@@ -529,7 +543,7 @@ function end(){
   const spot=solved.at(-1),points=document.createElement('b')
   points.className='points';points.textContent='+'+round.score
   if(round.bonus)points.insertAdjacentHTML('beforeend','<small>COMBO ×'+round.combo+'</small>')
-  points.style.cssText='left:'+100*(spot%3+.5)/3+'%;top:'+100*(Math.floor(spot/3)+.5)/4+'%'
+  points.style.cssText='left:'+[24,50,76][spot%3]+'%;top:'+100*(Math.floor(spot/3)+.5)/4+'%'
   $('board').append(points)
  }
  if(win)glove('release')
@@ -561,18 +575,20 @@ function result(){
  screenEl.innerHTML=`<section class="card"><div class="inner">
  <div class="label">${today?'HARI INI':'LEVEL '+(level+1)} &nbsp; • &nbsp; ${round.cups===2?'Dua gelas':title()}</div>
  <h1>${win?'Asyik! Makasih!':round.failed?'Belum pas!':'Waktunya habis!'}</h1>
- <div class="stats"><span>Sisa waktu<b>${relax?'∞':(round.ms/1000).toFixed(1).replace('.',',')+' dtk'}</b></span><span>Salah<b>${round.mistakes}×</b></span><span>Skor<b>${round.score}</b></span><span>Tip<b>${round.tip} koin</b></span></div>
+ <div class="stats${relax?' three':''}">${relax?'':`<span>Sisa waktu<b>${(round.ms/1000).toFixed(1).replace('.',',')} dtk</b></span>`}<span>Salah<b>${round.mistakes}×</b></span><span>Skor<b>${round.score}</b></span><span>Tip<b>${round.tip} koin</b></span></div>
  ${round.bonus?`<div class="lesson"><span class="combo">Combo ×${round.combo}</span> Bonus +${round.bonus} poin${round.combo>2?', +1 koin':''}</div>`:round.replay?'<div class="lesson">Main ulang hanya menghitung rekor.</div>':''}
  ${round.story?`<blockquote class="story">${round.story}<cite>${guests[guestId]}</cite></blockquote>`:`<div class="lesson">${today?daily.date===initial.daily?daily.streak+' hari berturut-turut'+(round.replay?'':' &nbsp; • &nbsp; Hadiah +5 koin'):'Masih bisa dicoba lagi.':'Rekor '+(best[level]||0)} &nbsp; • &nbsp; Saldo ${balance} koin</div>`}
  <div class="results"><button id="retry">Coba lagi</button><button id="next" class="primary">${win?today?'Selesai':'Lanjut':'Pesanan'}</button></div>
  </div></section>`
  main.classList.remove('active');
- $('retry').onclick=begin
+ $('retry').onclick=()=>begin()
  $('next').onclick=()=>{
   if(round.phase==='order')return
   if(win&&today){home();return}
   if(win){level=(level+1)%LEVELS;save()}
   order(win)
+  // Only a new chapter or a new habit needs the card. Otherwise the next customer orders at the bar.
+  if(win&&!(level>=10&&level<15)&&!chapters.some(c=>c[0]===level+1))begin(true)
  }
 }
 function pause(){
@@ -590,10 +606,15 @@ function resume(){
 $('pause').onclick=pause
 $('resume').onclick=resume
 modal.oncancel=e=>{e.preventDefault();resume()}
-$('home').onclick=()=>{
+// Both ways out of a paused round.
+function abandon(){
  // Otherwise a known board could be restarted with a full clock to protect the combo.
  if(!initial.paid&&!relax){combo=0;save()}
- modal.close();main.classList.remove('paused');scene?.scene.resume();endless?endlessResult():order(false)}
+ modal.close();main.classList.remove('paused');scene?.scene.resume()
+ if(endless)endlessResult()
+}
+$('home').onclick=()=>{const level=!endless;abandon();if(level)order(false)}
+$('quit').onclick=()=>{abandon();home()}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();if(context)tune()})
 window.addEventListener('blur',pause)
 window.addEventListener('resize',()=>{if(active!==null)cancel({pointerId:active})})

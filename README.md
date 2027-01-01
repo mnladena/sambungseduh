@@ -20,7 +20,7 @@ Pada level 1, mulai di kiri atas, geser ke kanan satu petak lalu turun satu peta
 
 - puzzle.mjs berisi generator papan, validasi, timer dan skor. Level 1 menggunakan papan tetap. Level 2–5 memperkenalkan tiga resep awal. Level 6–20 memakai resep lanjutan dan mulai level 11 ada pengecoh tambahan. Level 21–30 berisi pesanan yang berubah, level 31–50 dua gelas dengan satu waktu. Level 51–60 memakai resep lima bahan, level 61–70 menambah petak kosong yang tidak bisa dilewati, level 71–80 menggabungkan keduanya dengan sifat pelanggan. Batas waktu: 30 detik (1–5), 25 (6–10), 20 (11–30), 25 (31–50), 30 (51–80).
 - game.js mengatur interaksi, gesture, UI, hasil dan progres lokal. Penyimpanan memakai kunci keburu. Data versi lama tidak dihapus.
-- customer.mjs mengatur ekspresi Laras, Dimas, Nisa, Pak Joko, dan Bu Sari serta merender gelas dengan Phaser 3. Ilustrasi enam menu ada di assets/menu.png. Versi ini memakai karakter clay, menggantikan rencana sprite Rubber Hose.
+- customer.mjs melenturkan gambar pelanggan secara utuh di kanvas (kepala condong, mengangguk, berkedip, tangan menekan meja) dan mengatur ekspresi Laras, Dimas, Nisa, Pak Joko, dan Bu Sari serta merender gelas dengan Phaser 3. Ilustrasi enam menu ada di assets/menu.png. Versi ini memakai karakter clay, menggantikan rencana sprite Rubber Hose.
 - index.html dan style.css memuat tata letak responsif, wajah pelanggan, dan papan.
 - kedai.mjs berisi barang di Hias kedai serta cerita pelanggan. Cerita terbuka setelah 2, 5, dan 9 pesanan per pelanggan.
 - Pesanan Hari Ini: satu papan yang sama untuk semua orang pada tanggal yang sama, hadiah 5 koin sekali sehari.

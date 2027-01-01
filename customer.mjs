@@ -17,77 +17,112 @@ const eyes=[
 ]
 const smiles=[[204,232,46,34],[206,250,47,33],[208,221,46,34],[236,272,61,40],[236,292,50,36]]
 const blush=[[34,70,52],[32,72,56],[32,73,51],[34,69,50],[34,68,54]]
-const necks=[67,67,65,64,66]
 const worriedOffset=[[0,5],[0,7],[0,3],[1,0],[0,0]]
-let blinkTimer,blinkAnim
-function attachLids(guest,id,column){
- clearTimeout(blinkTimer)
- blinkAnim?.cancel()
- guest.replaceChildren()
- // Head, body and hands are the same picture behind different masks, so each can move a little.
- const part=name=>{const el=document.createElement('span');el.className='part '+name;guest.append(el);return el}
- guest.style.setProperty('--neck',necks[id]+'%')
- part('body');const head=part('head');part('palm-left');part('palm-right')
- const [left,right,topCheek]=blush[id]
- guest.style.setProperty('--left',left+'%')
- guest.style.setProperty('--right',right+'%')
- guest.style.setProperty('--cheek',topCheek+'%')
- if(column===1||guest.closest('.reduced'))return
- const [, ,width,height,,columns]=rows[id]
- const [dx,dy]=column===2?worriedOffset[id]:[0,0]
- const lids=document.createElement('span')
- lids.className='lids'
- const mask=eyes[id].map(([x,y,rx,ry])=>
-  'radial-gradient(ellipse '+100*rx/width+'% '+100*ry/height+'% at '+100*(x+dx)/width+'% '+100*(y+dy)/height+'%, black 84%, transparent 100%)'
- ).join(',')
- lids.style.maskImage=mask
- lids.style.backgroundPositionX=100*columns[1]/(rows[id][0]-width)+'%'
- head.append(lids)
- if(column===0){
-  const [x,y,rx,ry]=smiles[id]
-  const smile=lids.cloneNode()
-  smile.className='smile'
-  smile.style.maskImage='radial-gradient(ellipse '+100*rx/width+'% '+100*ry/height+'% at '+100*x/width+'% '+100*y/height+'%, black 82%, transparent 100%)'
-  head.append(smile)
- }
- const top=100*(eyes[id][1][1]+dy-36)/height
- const bottom=100*(eyes[id][0][1]+dy+36)/height
- const closed='inset(0 0 0 0)'
- const open='inset('+top+'% 0 '+(100-top)+'% 0)'
- const half='inset('+top+'% 0 '+(100-(top+bottom)*.5)+'% 0)'
- function blink(double=false){
-  if(!lids.isConnected)return
-  if(!document.hidden&&!guest.closest('.paused')){
-   blinkAnim=lids.animate([
-    {clipPath:open,opacity:0,offset:0},
-    {clipPath:half,opacity:.96,offset:.17},
-    {clipPath:closed,opacity:1,offset:.32},
-    {clipPath:closed,opacity:1,offset:.57},
-    {clipPath:half,opacity:.93,offset:.81},
-    {clipPath:open,opacity:0,offset:1}
-   ],{duration:double?158:198})
-  }
-  const repeat=!double&&Math.random()<(column===2 ? .4 : .12)
-  blinkTimer=setTimeout(()=>blink(repeat),repeat?325:1700+Math.random()*(column===2?1000:2700))
- }
- blinkTimer=setTimeout(blink,950+Math.random()*1150)
-}
+const sheets=['pelanggan','tetangga'].map(name=>Object.assign(new Image(),{src:'assets/'+name+'.webp'}))
 
-// Poses: 0 waiting, 1 happy, 2 worried.
+// Poses: 0 waiting, 1 happy, 2 worried. Small still portrait for the story list.
 export function pose(guest,id,column){
  const [w,h,width,height,y,columns]=rows[id]
- guest.style.backgroundImage='url(assets/'+(id<3?'pelanggan':'tetangga')+'.webp)'
+ guest.style.backgroundImage='url('+sheets[id<3?0:1].src+')'
  guest.style.aspectRatio=width+'/'+height
  guest.style.backgroundSize=(100*w/width)+'% '+(100*h/height)+'%'
  guest.style.backgroundPosition=(100*columns[column]/(w-width))+'% '+(100*y/(h-height))+'%'
 }
+// The customer is one picture that bends as a whole, so no cut ever shows. The bar holds the hands still,
+// and everything above the shoulders leans, nods and breathes more the higher it is.
+const PAD=.08,stage=document.createElement('canvas'),work=document.createElement('canvas'),ctx=stage.getContext('2d'),mix=work.getContext('2d')
+let who=-1,mood='',column=0,layers,clock=0,last=0,still=false,painted=false
+let lean=0,nod=0,tap=0,hop=0,blinkAt=1,blink=0,grin=0,rosy=0
+const canvas=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h})
+function cut(id,col){
+ const [, ,w,h,y,columns]=rows[id],c=canvas(w,h)
+ c.getContext('2d').drawImage(sheets[id<3?0:1],columns[col],y,w,h,0,0,w,h);return c
+}
+// Soft ellipses of the laughing pose: closed eyes, or the smile.
+function patch(happy,spots,[dx,dy]){
+ const c=canvas(happy.width,happy.height),p=c.getContext('2d')
+ for(const [x,y,rx,ry] of spots){
+  p.setTransform(rx,0,0,ry,x+dx,y+dy)
+  const g=p.createRadialGradient(0,0,0,0,0,1);g.addColorStop(.8,'#000');g.addColorStop(1,'#0000')
+  p.fillStyle=g;p.fillRect(-1,-1,2,2)
+ }
+ p.setTransform(1,0,0,1,0,0);p.globalCompositeOperation='source-in';p.drawImage(happy,0,0);return c
+}
+function load(){
+ const sheet=sheets[who<3?0:1]
+ layers=null;painted=false
+ if(!sheet.complete||!sheet.naturalWidth)return
+ const base=cut(who,column),happy=cut(who,1),shift=column===2?worriedOffset[who]:[0,0]
+ layers={base,eyes:column!==1&&patch(happy,eyes[who],shift),smile:column===0&&patch(happy,[smiles[who]],[0,0])}
+ work.width=base.width;work.height=base.height
+}
+sheets.forEach(sheet=>sheet.addEventListener('load',()=>{if(who>=0&&!layers)load()}))
+function resize(){
+ const guest=stage.parentElement;if(!guest?.clientHeight)return false
+ const scale=Math.min(2,devicePixelRatio||1),w=Math.round(guest.clientWidth*(1+2*PAD)*scale),h=Math.round(guest.clientHeight*(1+PAD)*scale)
+ if(stage.width!==w||stage.height!==h){stage.width=w;stage.height=h;painted=false}
+ return true
+}
+const smooth=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)}
+function paint(){
+ const {base,eyes:lids,smile}=layers,W=work.width,H=work.height
+ mix.globalAlpha=1;mix.clearRect(0,0,W,H);mix.drawImage(base,0,0)
+ if(smile&&grin>.01){mix.globalAlpha=grin;mix.drawImage(smile,0,0)}
+ if(lids&&blink>.01){mix.globalAlpha=blink;mix.drawImage(lids,0,0)}
+ if(rosy>.01){
+  const [left,right,top]=blush[who]
+  mix.globalAlpha=rosy;mix.globalCompositeOperation='source-atop'
+  for(const x of [left,right]){
+   mix.setTransform(W*.085,0,0,H*.055,W*x/100,H*top/100)
+   const g=mix.createRadialGradient(0,0,0,0,0,1);g.addColorStop(0,'#ff775f8c');g.addColorStop(1,'#ff775f00');mix.fillStyle=g;mix.fillRect(-1,-1,2,2)
+  }
+  mix.setTransform(1,0,0,1,0,0);mix.globalCompositeOperation='source-over'
+ }
+ const k=stage.height/(H*(1+PAD)),x0=W*PAD*k,y0=H*PAD*k
+ // Where a row of the picture lands. The bump presses the hands into the bar.
+ const up=v=>1-smooth(.42,.84,v),rowY=v=>y0+H*k*(v-nod*up(v)-tap*Math.sin(Math.PI*Math.max(0,(v-.8)/.2)))
+ ctx.clearRect(0,0,stage.width,stage.height)
+ const step=3
+ for(let y=0;y<H;y+=step){
+  const v=y/H,top=rowY(v),bottom=rowY(Math.min(1,(y+step)/H)),shift=lean*W*k*up(v)*(1.25-.5*v),sh=Math.min(step+1,H-y)
+  ctx.drawImage(work,0,y,W,sh,x0+shift,top,W*k,(bottom-top)*sh/Math.min(step,H-y))
+ }
+}
+function animate(now){
+ requestAnimationFrame(animate)
+ const main=document.querySelector('main'),counter=document.getElementById('counter'),dt=Math.min(.05,(now-last)/1000);last=now
+ if(who<0||!layers||document.hidden||main.classList.contains('home')||!resize())return
+ if(still){if(!painted){lean=nod=tap=blink=grin=0;rosy=column===1?1:0;paint();painted=true}return}
+ if(main.classList.contains('paused')&&painted)return
+ clock+=dt
+ const toward=(a,b,speed)=>a+(b-a)*Math.min(1,dt*speed),busy=mood==='impatient'||mood==='timeout',glad=mood==='happy'
+ const ready=counter.classList.contains('ready'),watching=counter.classList.contains('watching')
+ hop=Math.max(0,hop-dt)
+ lean=toward(lean,(busy?.007*Math.sin(clock*4.2):.011*Math.sin(clock*1.15))+(watching?.008:0),7)
+ nod=toward(nod,.0035*Math.sin(clock*1.9)+(hop?.022*Math.abs(Math.sin(hop*6.3))*Math.min(1,hop):0)+(ready?.008:0),14)
+ tap=toward(tap,busy?.011*Math.max(0,Math.sin(clock*9)):0,16)
+ grin=toward(grin,ready||counter.classList.contains('pleased')?1:0,16)
+ rosy=toward(rosy,ready||glad?1:mood==='wait'?.3+.25*Math.sin(clock):0,5)
+ // A blink fades the closed eyes in and out within a few frames.
+ if((blinkAt-=dt)<-.2){blinkAt=Math.random()<.15?.14:1.8+Math.random()*(busy?1.2:2.8);stage.dataset.blinks=+(stage.dataset.blinks||0)+1}
+ blink=blinkAt>0?0:Math.min(1,-blinkAt/.05,(blinkAt+.2)/.07)
+ paint();painted=true
+}
+requestAnimationFrame(animate)
 export function showGuest(id,state,name){
- const column=state==='happy'?1:state==='timeout'||state==='impatient'?2:0
- const guest=document.getElementById('guest')
- pose(guest,id,column)
+ const next=state==='happy'?1:state==='timeout'||state==='impatient'?2:0,guest=document.getElementById('guest'),counter=document.getElementById('counter')
+ still=!!guest.closest('.reduced')
+ if(stage.parentElement!==guest){stage.setAttribute('aria-hidden','true');guest.append(stage)}
+ guest.style.aspectRatio=rows[id][2]+'/'+rows[id][3]
  guest.setAttribute('aria-label',name)
- attachLids(guest,id,column)
- document.getElementById('counter').dataset.state=state
+ if(state==='happy'&&mood!=='happy')hop=1.5
+ if(id!==who||next!==column||!layers){who=id;column=next;load()}
+ mood=state;painted=false
+ counter.dataset.state=state
+}
+// A still copy of the customer at the bar, used while they walk away.
+export function snapshot(){
+ const c=canvas(stage.width,stage.height);if(c.width&&c.height)c.getContext('2d').drawImage(stage,0,0);return c
 }
 const colors={
  coffee:['#41170c','#a85526','#622612'], milk:['#ecbc84','#fff7dc','#f5d2a8'],

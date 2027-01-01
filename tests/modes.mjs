@@ -87,7 +87,9 @@ const edges=async()=>{
  await p.evaluate(()=>{const now=performance.now.bind(performance);performance.now=()=>now()+60000})
  await p.waitForSelector('#retry');assert.match(await p.innerText('.inner'),/Rekor baru/)
  const s=await p.saved();assert.deepEqual([s.record.served,s.combo,s.balance],[1,0,5])
- await p.click('#retry');await p.ready();assert.match(await p.innerText('#combo'),/Skor 0/);assert.deepEqual(p.errors,[])
+ await p.click('#retry');await p.ready();assert.match(await p.innerText('#combo'),/Skor 0/)
+ // Leaving for the title keeps the endless record.
+ await p.serve();await p.tip('Pesanan baru');await p.ready();await p.click('#pause');await p.shot('pause');await p.click('#quit');assert.equal(await p.locator('.title').count(),1);assert.equal((await p.saved()).record.served,1);assert.deepEqual(p.errors,[])
 }
 const habits=async()=>{
  const p=await open({level:10,relax:true}),pick=async n=>{await p.click('#levels');await p.click('[data-level="'+n+'"]')}
@@ -96,7 +98,7 @@ const habits=async()=>{
  await p.click('#peek');await p.waitForSelector('.target .covered',{state:'detached',timeout:2000})
  await p.waitForSelector('.target .covered',{timeout:9000});await p.click('#peek');await p.serve();await p.waitForSelector('#next')
  const last=(await p.saved()).usual;assert.ok(last)
- await p.click('#next');await pick(12);assert.match(await p.innerText('.label'),/Perfeksionis/);await p.click('#go')
+ await p.click('#logo');await pick(12);assert.match(await p.innerText('.label'),/Perfeksionis/);await p.click('#go')
  const g=await p.locator('#board').boundingBox(),[board,recipe]=await p.evaluate(()=>['#board [data-i]','.slip.active .tile'].map(q=>[...document.querySelectorAll(q)].map(e=>e.classList[1])))
  const row=[0,1,2,5].slice(0,recipe.length),path=row.every((id,k)=>board[id]===recipe[k])?row.slice().reverse():row
  for(const [k,i] of path.entries()){await p.mouse.move(g.x+(i%3+.5)*g.width/3,g.y+((i/3|0)+.5)*g.height/4);if(!k)await p.mouse.down()}
@@ -130,7 +132,9 @@ const tutorial=async()=>{
  assert.match(await p.innerText('#levels'),/Level 1/);await same();assert.equal((await p.saved()).tutored,true)
  // The real first level still pays after the practice.
  await p.click('#logo');await p.click('#play');await p.click('#go');await p.serve();await p.waitForSelector('#next');assert.ok((await p.saved()).balance>7)
- await p.click('#next');await p.click('#logo');await p.click('#how');await p.click('#skip');assert.match(await p.innerText('#levels'),/Level 2/);assert.deepEqual(p.errors,[])
+ // Next goes straight to the following customer, who replaces the last one at the bar.
+ await p.click('#next');assert.equal(await p.locator('#go').count(),0);assert.equal(await p.locator('.leaving').count(),1);await p.ready();assert.match(await p.innerText('#combo'),/Level 2/);assert.ok(await p.locator('#clock').isHidden());await p.fits();await p.shot('straight')
+ await p.click('#pause');await p.click('#quit');assert.equal(await p.locator('.title').count(),1);assert.ok(await p.locator('#title').isHidden());await p.click('#play');await p.click('#title');await p.click('#how');await p.click('#skip');assert.match(await p.innerText('#levels'),/Level 2/);assert.deepEqual(p.errors,[])
 }
 const extras=async()=>{
  const p=await open({level:60,balance:100,met:[1,0,0,0,0],stay:true}),box=q=>p.evaluate(q=>[...document.querySelectorAll(q)].map(e=>{const b=e.getBoundingClientRect();return [b.left,b.top,b.right,b.bottom]}),q)

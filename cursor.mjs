@@ -31,6 +31,7 @@ function follow(e){
  if(!layer.matches(':popover-open')){layer.showPopover()}
  hand.style.translate=e.clientX+'px '+e.clientY+'px'
  document.documentElement.classList.toggle('edge',e.clientX<17||e.clientY<8||e.clientX>innerWidth-66||e.clientY>innerHeight-77)
+ hand.classList.toggle('flip',e.clientX>innerWidth-190)
  const held=(e.buttons&1)===1
  if(!held)dragging=false
  hand.classList.toggle('down',held)
