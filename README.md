@@ -8,6 +8,8 @@ Buka index.html di Chrome, lalu tekan Mulai. Untuk versi ZIP, ekstrak seluruh is
 
 ## Cara bermain
 
+Pemain baru langsung mendapat latihan singkat tanpa batas waktu. Latihan bisa dilewati dan diulang lewat tombol Cara main di layar judul. Latihan tidak memberi koin dan tidak memengaruhi combo.
+
 Usap petak dengan satu jari atau tahan tombol kiri mouse. Ikuti urutan ikon dari kiri ke kanan. Hanya petak yang berbagi sisi yang dapat disambung. Kembali satu petak untuk membatalkan langkah terakhir. Ikuti nomor dan panah di antara petak. Lepas saat tepi petak berubah menjadi emas.
 
 Pada level 1, mulai di kiri atas, geser ke kanan satu petak lalu turun satu petak. Jalur lengkap yang salah memotong dua detik. Lepas di luar papan untuk membatalkan tanpa penalti. Mode Santai mematikan hitung mundur. Tombol bergambar angin mengurangi gerakan.

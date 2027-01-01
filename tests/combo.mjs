@@ -5,7 +5,7 @@ const browser=await chromium.launch({channel:'chrome'})
 try{
 const p=await browser.newPage({viewport:{width,height}}),errors=[]
 p.on('pageerror',e=>errors.push(e.message));p.on('requestfailed',r=>errors.push(r.url()))
-await p.addInitScript(()=>{localStorage.keburu??=JSON.stringify({level:0,combo:2,balance:5,quiet:true})})
+await p.addInitScript(()=>{localStorage.keburu??=JSON.stringify({level:0,tutored:true,combo:2,balance:5,quiet:true})})
 await p.goto(new URL('../dist/index.html',import.meta.url).href)
 await p.click('#play')
 const state=()=>p.evaluate(()=>{const s=JSON.parse(localStorage.keburu);return [s.combo,s.balance]})

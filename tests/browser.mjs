@@ -6,7 +6,7 @@ const p=await browser.newPage({viewport:{width:360,height:800},hasTouch:true})
 const errors=[]
 p.on('pageerror',e=>errors.push(e.message))
 await p.goto(new URL('../dist/index.html',import.meta.url).href)
-await p.click('#play')
+await p.click('#play');await p.click('#skip')
 await p.waitForFunction(()=>document.querySelector('.lids')?.getAnimations().length>0,null,{timeout:4500})
 await p.click('#motion')
 assert.equal(await p.locator('.lids').count(),0)

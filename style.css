@@ -54,8 +54,6 @@ main{background:#dd9064}
 #counter{position:absolute;height:min(64%,44vw);bottom:17%;left:26%;transform:translateX(-50%);aspect-ratio:1}
 #counter:before{content:'';position:absolute;inset:94% 7% -3%;background:radial-gradient(ellipse,#6e2c18af,transparent 70%)}
 #guest{position:absolute;height:100%;bottom:0;left:50%;translate:-50%;background-repeat:no-repeat;transform-origin:center bottom}
-#speech{display:none}
-.active #speech{display:block;position:absolute;top:102%;left:50%;translate:-50%;white-space:nowrap;background:#fff2d6;padding:.4em 1em;border-radius:1.5em;font-size:clamp(13px,1.35vw,22px);box-shadow:var(--shadow)}
 .reduced *,.paused *{animation:none!important;transition:none!important}
 header,#tools,#wallet,.logo,.meta,.meta button,.order,.target,.clock{display:flex;align-items:center}
 header{position:absolute;inset:0 0 auto;justify-content:space-between;padding:clamp(10px,2vw,32px) 3%;z-index:5;pointer-events:none}
@@ -108,7 +106,6 @@ h1{font-size:7cqw;line-height:1.03;font-weight:1000;letter-spacing:-.04em;text-s
  #counter{height:68%;left:49%;bottom:15%}
  .active #counter{left:38%;height:63%;bottom:15%}
  #cup{left:auto;right:7%;bottom:12%;width:min(20vw,12dvh)}
- .active #speech{top:100%;font-size:12px}
  .clock{left:5%;top:9%;font-size:clamp(20px,5vw,32px);transform:none}
  .card,.play{top:auto;bottom:3%;left:50%;translate:-50% 0;width:min(92vw,54dvh);border-radius:8cqw}
  .play{width:min(90vw,46dvh)}
@@ -415,3 +412,44 @@ main:not(.reduced) .lights i{animation:twinkle 3.6s calc(var(--n)*-.8s) ease-in-
  .more{position:absolute;bottom:4dvh;margin:0}
  .more button{font-size:15px;min-height:48px}
 }
+/* Speech callout beside the customer's head. It grows up and right, away from its tail. */
+#speech{
+ position:absolute;left:78%;bottom:76%;z-index:2;width:max-content;max-width:min(14.6vw,230px);
+ padding:.55em .95em .65em;border-radius:1.25em;background:linear-gradient(150deg,#fffdf5,#ffeccf);color:var(--ink);
+ font-size:clamp(13px,1.45vw,23px);line-height:1.15;text-align:center;text-wrap:balance;
+ box-shadow:inset 0 2px 2px #fff,inset 0 -3px 5px #e5b98a66,0 3px 0 #c98a60,0 7px 12px #5d251e4d;transform-origin:0 110%
+}
+#speech:after{
+ content:'';position:absolute;left:.75em;top:calc(100% - 2px);width:1.35em;height:1.05em;
+ background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 27 21'%3E%3Cpath fill='%23c98a60' d='M4 0C5 9 3 15 0 21 12 19 23 12 26 0z'/%3E%3Cpath fill='%23ffeccf' d='M5 0C6 8 5 13 2.500 17.500 12 15 21 9 24 0z'/%3E%3C/svg%3E") 0 0/100% 100% no-repeat
+}
+[data-state=impatient] #speech,[data-state=timeout] #speech{color:#a3341d}
+.reaction{right:auto;left:0;scale:-1 1}
+main:not(.reduced) #speech.pop{animation:sayit .32s cubic-bezier(.3,1.5,.5,1)}
+@keyframes sayit{from{scale:.6;opacity:0}}
+@media(max-aspect-ratio:6/5){
+ main:not(.active) #counter{height:60%;left:44%}
+ main:not(.active) #speech{left:73%;bottom:73%;max-width:min(32vw,220px)}
+ #speech{max-width:min(34vw,220px);font-size:clamp(13px,2.3vw,20px)}
+ .active #speech{left:86%;bottom:60%}
+}
+@media(min-aspect-ratio:121/100) and (max-height:540px){
+ #speech{left:80%;bottom:70%;max-width:13.5vw;font-size:12px;padding:.5em .7em .6em}
+}
+@media(min-aspect-ratio:121/100){main:not(.active) #speech{left:72%;max-width:12.4vw}}
+@media(min-aspect-ratio:121/100) and (max-aspect-ratio:160/100) and (min-height:541px){.active #speech{left:72%;max-width:12.4vw}}
+/* Tutorial: a note over the board, then a ghost glove that shows the swipe until the first touch. */
+.coach{position:absolute;inset:-1.25cqw;z-index:3;display:grid;align-content:center;justify-items:center;gap:3.5cqw;padding:6cqw;border-radius:5.5cqw;background:#4b211cc9}
+.coach p{position:relative;margin:0;padding:3.6cqw 4.5cqw;border-radius:4.6cqw;background:linear-gradient(150deg,#fffdf5,#ffeccf);color:var(--ink);font-size:max(15px,5cqw);line-height:1.25;text-wrap:balance}
+.coach p:before{content:'';position:absolute;left:50%;bottom:calc(100% - 1px);border:3cqw solid transparent;border-top:0;border-bottom:4cqw solid #fffdf5;translate:-50%}
+.coach div{display:flex;gap:3cqw}
+.coach button{margin:0;width:auto;font-size:max(15px,4.6cqw);min-height:44px;padding:.4em 1.3em .5em}
+.play:has(.coach) .target{outline:1cqw solid #ffbf40;outline-offset:.6cqw}
+.ghost{display:none;position:absolute;left:0;top:0;width:33.333%;height:25%;z-index:2;pointer-events:none}
+.ghost img{position:absolute;left:48%;top:50%;width:62%;filter:drop-shadow(0 4px 3px #4a1f1266)}
+.board.preview:not(:has(.coach)) .ghost{display:block}
+.clock.word{font-size:clamp(15px,2.4vw,34px)}
+main:not(.reduced,.paused) .ghost{animation:show 2.6s ease-in-out infinite}
+@keyframes show{0%{opacity:0;transform:none}12%,20%{opacity:1;transform:none}42%{transform:translateX(100%)}64%,82%{opacity:1;transform:translate(100%,100%)}94%,100%{opacity:0;transform:translate(100%,100%)}}
+.rules{margin:3.5cqw auto 0;padding:0;width:max-content;max-width:100%;list-style:none;text-align:left;font-size:4cqw;line-height:1.5}
+.rules li:before{content:'✓';margin-right:.5em;color:#428964;font-weight:1000}
