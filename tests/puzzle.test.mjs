@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {recipes,makeBoard,tutorial,extend,matches,release,createLevel,startRound,submit,reward,solve,nextCup,covered,twistState,applyTwist,createEndless,createDaily,routes,tick,seeded,columns} from '../puzzle.mjs'
+import {recipes,makeBoard,tutorial,extend,matches,release,createLevel,startRound,submit,reward,solve,nextCup,covered,twistState,applyTwist,createEndless,createDaily,routes,tick,seeded,columns,goldFrom} from '../puzzle.mjs'
 import {pack,unpack,clean} from '../cadangan.mjs'
 import {opening,stock,tray,shop,gift} from '../kedai.mjs'
 const fresh=()=>startRound(createLevel(0),0)
@@ -115,7 +115,7 @@ test('customer habits',()=>{
  const forget=begin(10);assert.equal(covered(forget),false);tick(forget,2999);assert.equal(covered(forget),false)
  tick(forget,3000);assert.equal(covered(forget),true);forget.peek=forget.played+3000;assert.equal(covered(forget),false)
  tick(forget,6000);assert.equal(covered(forget),true);assert.equal(covered({...forget,phase:'timeout'}),false)
- assert.deepEqual([at(11).seconds,at(41).seconds],[15,20])
+ assert.deepEqual([at(11).seconds,at(41).seconds],[15,30])
  const strict=begin(12),wrong=strict.route.slice().reverse(),failed=submit(strict,wrong,true,1000)
  assert.deepEqual([failed.phase,failed.failed,failed.mistakes,failed.score,failed.tip],['timeout',true,1,0,0])
  assert.equal(submit(strict,strict.route.slice(0,2),true,1000),strict)
@@ -133,7 +133,20 @@ test('long recipes and holes: always solvable, holes never on the route',()=>{
  const mean=(l,f)=>{let n=0;for(let k=0;k<60;k++){const o=createLevel(l);n+=f(o.board,o.recipe)}return n/60}
  // A late trap: the recipe fits up to the last ingredient and then there is no way on.
  const late=(board,recipe)=>{const full=routes(board,recipe);return routes(board,recipe.slice(0,-1)).filter(p=>!full.some(r=>p.every((id,i)=>r[i]===id))).length}
- assert.ok(mean(60,(b,r)=>routes(b,r).length)<1.3,'about one way through');for(const l of [52,65,78])assert.ok(mean(l,late)>1,'traps at level '+(l+1))
+ assert.ok(mean(60,(b,r)=>routes(b,r).length)<3,'few ways through');for(const l of [52,65,78])assert.ok(mean(l,late)>1,'traps at level '+(l+1))
+})
+test('gold tile: one way across it, one way around it, and only the first earns it',()=>{
+ for(const level of [...Array.from({length:240},(_,i)=>goldFrom+i),999,54321]){
+  const o=createLevel(level,seeded('level '+level),'moka'),all=routes(o.board,o.recipe),plain=all.find(r=>!r.includes(o.gold)),name='level '+(level+1)
+  assert.ok(o.route.includes(o.gold)&&plain,name)
+  const play=path=>{let r=submit(startRound(o,0,true),path,true,1000);if(r.phase==='between'){r=nextCup(r,path);assert.equal(r.gold,null);r.phase='playing';r=submit(r,r.route,true,2000)}assert.equal(r.phase,'served',name);return r.golden}
+  assert.deepEqual([play(o.route),play(plain)],[true,false],name)
+  // A changed order must not close the way across.
+  if(o.twist){const c=applyTwist(startRound(o,0));assert.ok(c.route.includes(c.gold)&&matches(c.board,c.recipe,c.route),name)}
+ }
+ assert.ok([createLevel(goldFrom-1),createDaily('2027-01-01'),createEndless(30)].every(o=>o.gold===null))
+ // Levels 31-50 used to be the easiest stretch after the tutorial.
+ for(let level=30;level<50;level++)assert.equal(createLevel(level).recipe.length>=4,true)
 })
 test('levels go on forever: same board every time, always solvable, rules by chapter',()=>{
  assert.equal(columns(20),4);assert.deepEqual(extend([3],4,5,20),[3]);assert.deepEqual(extend([3],7,5,20),[3,7]);assert.deepEqual(extend([2],3,5,20),[2,3])

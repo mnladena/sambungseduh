@@ -69,7 +69,9 @@ export const tutorial = {
 const basic=['coffee','milk','ice'],all=[...basic,'berry','chocolate','palm']
 const short=['esKopiSusu','kopiSusu','esKopi'],long=['moka','aren','pekat'],big=['arenMoka','stroberiMoka','pekatAren']
 
-const steps=(board,recipe,path)=>tiles(board.length).filter(id=>board[id]===recipe[path.length]&&!path.includes(id)&&(!path.length||near(path.at(-1),id,columns(board.length))))
+// Neighbours of every tile, worked out once. Building a board asks for them thousands of times.
+const beside={12:all12.map(a=>all12.filter(b=>near(a,b,3))),20:all20.map(a=>all20.filter(b=>near(a,b,4)))}
+const steps=(board,recipe,path)=>(path.length?beside[board.length===20?20:12][path.at(-1)]:tiles(board.length)).filter(id=>board[id]===recipe[path.length]&&!path.includes(id))
 // Every valid route.
 export function routes(board,recipe,path=[]){
  if(path.length===recipe.length)return [path]
@@ -77,25 +79,53 @@ export function routes(board,recipe,path=[]){
   .flatMap(id=>routes(board,recipe,[...path,id]))
 }
 export const solve=(board,recipe)=>routes(board,recipe)[0]||null
-// Paths that follow the recipe and then get stuck. The later they fail, the better the trap.
-export function traps(board,recipe,path=[]){
- if(path.length===recipe.length)return 0
- const next=steps(board,recipe,path)
- return next.length?next.reduce((n,id)=>n+traps(board,recipe,[...path,id]),0):Math.max(0,path.length-1)**3
+// Walks every path that follows the recipe, from one tile or from anywhere, and counts
+// ways: complete routes, plain: those that avoid the gold tile, lost: steps that lead nowhere,
+// traps: paths that fit and then get stuck. The later they fail, the better the trap.
+export function survey(board,recipe,gold=null,from=null){
+ const out={ways:0,plain:0,lost:0,traps:0},path=from===null?[]:[from],near=beside[board.length],anywhere=tiles(board.length)
+ const walk=()=>{
+  const k=path.length;let stuck=true,found=false
+  if(k===recipe.length){out.ways++;if(!path.includes(gold))out.plain++;return true}
+  for(const id of k?near[path[k-1]]:anywhere){
+   if(board[id]!==recipe[k]||path.includes(id))continue
+   stuck=false;path.push(id)
+   if(walk())found=true;else out.lost++
+   path.pop()
+  }
+  if(stuck)out.traps+=Math.max(0,k-1)**3
+  return found
+ }
+ walk();return out
 }
 // Changes one tile at a time and keeps what adds traps without opening more ways through.
 // Holes never sit on the known route, so that route always works.
-function hardBoard(recipe,pool,holes,tries,rng,size){
+// With a gold tile the known route begins or ends on it, and at least one other way through avoids it.
+// Only the ends work: a gold tile in the middle points at its neighbours and gives the route away.
+function hardBoard(recipe,pool,holes,tries,rng,size,golden){
  const {board,route}=makeBoard(recipe,pool,rng,size),free=tiles(size).filter(id=>!route.includes(id))
+ const first=!golden||golden==='first'||rng()<.5,gold=golden?route.at(first?0:-1):null,toward=first?recipe:recipe.slice().reverse()
  for(let k=0;k<holes;k++)board[free.splice(Math.floor(rng()*free.length),1)[0]]='hole'
- const rate=()=>traps(board,recipe)-40*(routes(board,recipe).length-1)
- let score=rate()
- for(let n=0;n<tries;n++){
+ let plain=0
+ const rate=()=>{
+  const all=survey(board,recipe,gold)
+  if(!golden)return all.traps-40*(all.ways-1)
+  plain=all.plain
+  return 10*survey(board,toward,null,gold).lost+Math.min(tries/2,all.traps)-20*(all.ways-plain-1)-10*Math.max(0,plain-2)-(plain?0:400)
+ }
+ let score=rate(),open=plain
+ for(let n=0;n<tries+(golden?100:0);n++){
   const id=free[Math.floor(rng()*free.length)],old=board[id]
   board[id]=recipe[Math.floor(rng()*recipe.length)]
-  const now=rate();if(now>=score)score=now;else board[id]=old
+  const now=rate();if(now>=score){score=now;open=plain}else board[id]=old
  }
- return {board,route}
+ return {board,route,gold,score,open}
+}
+// Some starting routes leave no room for dead ends, so the best of several boards wins.
+function goldBoard(...setup){
+ let best
+ for(let n=0;n<8||!best?.open;n++){const made=hardBoard(...setup);if(!best||made.score>best.score)best=made}
+ return best
 }
 // From level 81 on the cafe keeps inventing drinks. The key carries the whole recipe: "r<name>:<ingredients>".
 export const recipeOf=key=>recipes[key]||key.split(':')[1].split(',')
@@ -124,7 +154,7 @@ export const themes=[
 ]
 function farLevel(level,rng,habit,usual){
  const n=level-80,theme=Math.floor(n/10)%8,round=Math.floor(n/80),step=n%10
- const base={pool:all,seconds:Math.max(25,30-round),hard:Math.min(140,30+6*step+20*round),usual},big={...base,size:20,seconds:Math.max(30,40-2*round)}
+ const base={golden:true,pool:all,seconds:Math.max(25,30-round),hard:Math.min(140,30+6*step+20*round),usual},big={...base,size:20,seconds:Math.max(30,40-2*round)}
  if(theme===0)return order({...base,key:brew(step<5?4:5,rng)},rng)
  if(theme===1)return order({...big,key:brew(5,rng)},rng)
  if(theme===2)return order({...base,key:brew(4,rng),secondKey:brew(3,rng),seconds:35},rng)
@@ -136,29 +166,31 @@ function farLevel(level,rng,habit,usual){
 }
 // One habit per customer, in the order they visit.
 export const traits=['pelupa','buru','perfeksionis','langganan','sultan']
-function order({key,secondKey,pool,seconds,twist=null,layout,trait=null,usual,holes=0,hard=0,size=12},rng){
+function order({key,secondKey,pool,seconds,twist=null,layout,trait=null,usual,holes=0,hard=0,size=12,golden=false},rng){
  let hide=trait==='pelupa'?'forget':null
  if(trait==='buru')seconds=Math.max(15,seconds-5)
  if(trait==='langganan'&&recipes[usual]){key=usual;hide='usual'}
  if(trait==='sultan'&&!secondKey){secondKey=short[Math.floor(rng()*3)];seconds=Math.max(25,seconds)}
  const mix=recipeOf(key)
  if(mix.length>4)seconds=Math.max(25,seconds)
- const {board,route}=layout||(hard?hardBoard(mix,pool,holes,hard,rng,size):makeBoard(mix,pool,rng,size))
- return {key,recipe:mix,board:board.slice(),route:route.slice(),pool,seconds,twist,trait,hide,
+ const {board,route,gold=null}=layout||(golden?goldBoard(mix,pool,holes,hard,rng,size,twist?'first':'either'):hard?hardBoard(mix,pool,holes,hard,rng,size):makeBoard(mix,pool,rng,size))
+ return {key,recipe:mix,board:board.slice(),route:route.slice(),pool,seconds,twist,trait,hide,hard,gold,
   second:secondKey?{key:secondKey,recipe:recipeOf(secondKey)}:null}
 }
 // Milk can only turn into chocolate when the drink has none yet. Otherwise the ice goes.
 const twistFor=(key,milk)=>milk&&key!=='moka'?'milk':'ice'
+// From this level on the third star asks for a route across the gold tile.
+export const goldFrom=8
 export function createLevel(level,rng=Math.random,usual){
  const pool=level<10?basic:all,habit=traits[level%5]
  // A regular orders one drink, so two-cup levels leave that habit out.
  const trait=(level>=10&&level<20)||(level>=40&&habit!=='langganan')?habit:null
  if(level>=80)return farLevel(level,rng,habit,usual)
  // Long recipes, then boards with holes, then both with a demanding customer.
- if(level>=50)return order({key:big[level%3],pool,seconds:30,hard:30+3*(level-50),holes:level<60?0:2,trait:level>=70&&level%5<3?habit:null},rng)
- if(level>=30)return order({key:short[level%3],secondKey:level<40?short[(level+1)%3]:long[level%3],pool,seconds:25,trait},rng)
+ if(level>=50)return order({key:big[level%3],golden:true,pool,seconds:30,hard:30+3*(level-50),holes:level<60?0:2,trait:level>=70&&level%5<3?habit:null},rng)
+ if(level>=30)return order({key:long[level%3],secondKey:level<40?short[level%3]:long[(level+1)%3],golden:true,pool,seconds:35,hard:20+2*(level-30),trait},rng)
  const key=['esKopiSusu','kopiSusu','esKopi','esKopiSusu','esKopiSusu'][level]||['moka','aren','pekat','esKopiSusu'][(level-5)%4]
- return order({key,pool,trait,usual,seconds:level<5?30:level<10?25:20,hard:level<10?0:10,
+ return order({key,pool,trait,usual,seconds:level<5?30:level<10?25:20,golden:level>=goldFrom,hard:level<goldFrom?0:10,
   twist:level>=20?twistFor(key,level%2):null,layout:level===0?tutorial:null},rng)
 }
 // Endless starts like the first levels, then mixes in every rule learned there. Time shrinks from 30 to 15 seconds.
@@ -197,7 +229,9 @@ export function submit(round,path,inside,now){
  if(round.trait==='perfeksionis'&&result.mistakes>round.mistakes)return {...result,phase:'timeout',failed:true}
  if(result===round||result.phase!=='served')return result
  // The first of two cups earns nothing yet. The game shows it, then calls nextCup.
- if(round.next)return {...round,phase:'between',filled:true}
+ const golden=!!round.golden||path.includes(round.gold)
+ if(round.next)return {...round,phase:'between',filled:true,golden}
+ result.golden=golden
  // Without a countdown there is no remaining time to reward.
  if(round.relax)result.score=Math.max(0,100-10*result.mistakes)
  if(round.cups===2){result.score+=50;result.tip*=2}
@@ -218,9 +252,18 @@ export function nextCup(round,path,rng=Math.random){
   for(let r=row;r>=0;r--)fall[r*3+col]=row+1
  }
  let board,route=null
+ // On harder levels the best of several refills wins: traps, and few ways through.
+ if(round.hard){
+  let top=-Infinity
+  for(let n=0;n<60;n++){
+   const next=settled.map(k=>k||(rng()<.7?recipe[Math.floor(rng()*recipe.length)]:pick())),{ways,traps}=survey(next,recipe),score=traps-40*ways
+   if(ways&&score>top){top=score;board=next}
+  }
+  if(board)route=solve(board,recipe)
+ }
  for(let n=0;n<40&&!route;n++){board=settled.map(k=>k||pick());route=solve(board,recipe)}
  if(!route){({board,route}=makeBoard(recipe,round.pool,rng));fall.fill(4)}
- return {...round,...round.next,board,route,fall,next:null,filled:false,peek:round.played+(round.hide==='forget'?3000:0)}
+ return {...round,...round.next,board,route,fall,next:null,gold:null,filled:false,peek:round.played+(round.hide==='forget'?3000:0)}
 }
 // Some customers leave the recipe to memory. Peeking moves `peek` forward.
 export function covered(round){
@@ -237,7 +280,8 @@ export function applyTwist(round){
  if(round.twist==='ice')
   return {...round,board,twist:null,changed:'ice',recipe:round.recipe.slice(0,-1),route:round.route.slice(0,-1)}
  const recipe=round.recipe.map(k=>k==='milk'?'chocolate':k)
- let route=solve(board,recipe)
+ // The way across the gold tile has to stay open.
+ let route=round.gold==null?solve(board,recipe):null
  // Swapping the milk on the known route always leaves a solution.
  if(!route){route=round.route;board[route[recipe.indexOf('chocolate')]]='chocolate'}
  return {...round,board,twist:null,changed:'milk',recipe,route}

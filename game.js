@@ -1,4 +1,4 @@
-import {createLevel,createEndless,createDaily,nextCup,twistState,applyTwist,covered,startRound,tick,submit,reward,extend,matches,solve,columns,recipes,recipeOf,seeded,themes} from './puzzle.mjs'
+import {createLevel,createEndless,createDaily,nextCup,twistState,applyTwist,covered,startRound,tick,submit,reward,extend,matches,solve,columns,recipes,recipeOf,seeded,themes,routes,goldFrom} from './puzzle.mjs'
 import {createGlass,setCoaster,showGuest,snapshot,pose as portrait} from './customer.mjs'
 import {pour} from './minuman.mjs'
 import {pack,unpack} from './cadangan.mjs'
@@ -44,8 +44,10 @@ let top=Math.max(saved.top||0,level,...[...done].map(n=>n+1)),stars=saved.stars|
 let waitingSince=0,pausedAt=0,context,scene,paintGlass,pose='order',round,initial,active=null,endless=null,usual=saved.usual,shut=false,back,hold,wantPause=false,lastPoint,bounds,emit,path=[],solved=[],music,timer,delay,feedback,guestId
 const starsOf=i=>stars[i]||(done.has(i)?1:0),total=()=>Array.from(done,starsOf).reduce((a,n)=>a+n,0)
 const state=()=>JSON.stringify({level,top,stars,tutored,muted,quiet,relax,reduced,balance,combo,record,usual,done:[...done],best,owned:[...owned],worn,met,seen,starSeen,daily})
+// Private windows and full disks refuse to save. The player has to know before leaving.
+let unsaved=false
 function save(){
- try{localStorage.keburu=state()}catch{}
+ try{localStorage.keburu=state();unsaved=false}catch{unsaved=true}
 }
 const buzz={coffee:8,milk:8,ice:8,berry:8,chocolate:8,palm:8,ready:[14,40,22],wrong:60}
 function sfx(name){
@@ -132,6 +134,8 @@ function drink(key=initial.key,mix=recipeOf(key),label=nameOf(key)){
 }
 function order(fresh=true){
  cancelAnimationFrame(timer);clearTimeout(delay);clearTimeout(feedback)
+ // The last board of Kejar waktu must not become the level.
+ if(endless)fresh=true
  endless=null;shut=false;back=()=>order(false)
  // Every way out of the tutorial comes through here. Its board is for practice only.
  if(guide){guide=false;tutored=fresh=true;save()}
@@ -153,7 +157,7 @@ function order(fresh=true){
  ${initial.second?`<div class="label both">${seat}</div><div class="pair">${[initial,initial.second].map(o=>`<div>${drink(o.key)}<h1>${nameOf(o.key)}</h1>${recipe(o.recipe)}</div>`).join('')}</div>`:
  `<div class="order${secret?' secret':''}">${drink()}<div><div class="label">${seat}</div><h1>${secret?'Seperti biasa':nameOf(initial.key)}</h1></div></div>
  <div class="sequence">${recipe(initial.recipe,secret)}</div>`}
- <p class="lesson">${today?(initial.paid?'Sudah disajikan. Main lagi untuk bersenang-senang.':'Satu pesanan istimewa setiap hari. Hadiah +5 koin.'):habit()?rule():chapter(level).start&&chapter(level).lesson?chapter(level).lesson:initial.board.includes('hole')?'Petak kosong tidak bisa dilewati.':initial.second?'Dua gelas, satu waktu. Selesaikan dari kiri.':'Usap bahan sesuai urutan tanpa mengangkat jari.'}</p>
+ <p class="lesson">${today?(initial.paid?'Sudah disajikan. Main lagi untuk bersenang-senang.':'Satu pesanan istimewa setiap hari. Hadiah +5 koin.'):habit()?rule():level===goldFrom?'Ada <b>petak emas</b>. Jalur biasa dapat ★★, jalur lewat petak emas dapat ★★★.':chapter(level).start&&chapter(level).lesson?chapter(level).lesson:initial.board.includes('hole')?'Petak kosong tidak bisa dilewati.':initial.second?'Dua gelas, satu waktu. Selesaikan dari kiri.':'Usap bahan sesuai urutan tanpa mengangkat jari.'}</p>
  <button id="go" class="primary">Mulai <span>➜</span></button></section>`
  document.querySelectorAll('.poured').forEach(pour)
  if(today)$('return').onclick=home
@@ -194,7 +198,7 @@ function home(){
   <span class="tile float coffee"></span><span class="tile float milk"></span><span class="tile float ice"></span>
   <span class="tile crumb coffee"></span><span class="tile crumb chocolate"></span>
  </div>
- <div class="side"><h1 class="wordmark"><img src="assets/logo.webp" alt="Sambung Seduh"></h1><p class="tagline">Puzzle racik kopi</p>
+ <div class="side"><h1 class="wordmark"><img src="assets/logo.webp" alt="Sambung Seduh"></h1><p class="tagline"${unsaved?' role="alert">Progres tidak bisa disimpan di browser ini':'>Puzzle racik kopi'}</p>
  <button id="play" class="primary">${done.size||level?'Lanjut · Level '+(level+1):'Mulai'}</button>
  <div class="more"><button id="today">${daily.date===dateKey()?'✓':'☀'} Hari ini</button><button id="endless">Kejar waktu</button><button id="levels">Peta</button>
  <button id="shop"${opening(top-top%10)?.[3]>seen||total()-total()%50>starSeen?' class="news"':''}>Hias kedai</button><button id="stories">Cerita</button><button id="how">Cara main</button></div></div></section>`
@@ -304,7 +308,7 @@ function restoreCard(next){
  <p class="lesson">Progres sekarang akan hilang dan tidak bisa dikembalikan, kecuali kodenya sudah kamu salin.</p>
  <div class="results"><button id="return">Batal</button><button id="replace" class="primary">Ganti</button></div></div></section>`
  $('return').onclick=backupCard
- $('replace').onclick=()=>{localStorage.keburu=JSON.stringify(next);location.reload()}
+ $('replace').onclick=()=>{try{localStorage.keburu=JSON.stringify(next)}catch{unsaved=true;home();return}location.reload()}
 }
 // A practice cup on the first board. No clock, coins, records or combo.
 function tutorial(){
@@ -366,6 +370,7 @@ function menu(e,from=Math.max(0,level-90)){
  $('return').onclick=()=>back()
  document.querySelectorAll('[data-level]').forEach(el=>el.onclick=()=>{level=+el.dataset.level;save();order()})
 }
+const face=(kind,gold)=>'tile '+kind+(gold?' bonus':''),label=(kind,gold)=>ingredients[kind]+(gold?', petak emas':'')
 // `straight` starts without the order card, so a new habit is explained on the board instead.
 function begin(straight){
  if(round.phase==='playing'||round.phase==='between')return
@@ -374,7 +379,7 @@ function begin(straight){
  main.classList.add('active');$('pause').hidden=guide
  screenEl.innerHTML=`<div id="clock" class="clock"${calm()&&!guide?' hidden':''}></div><div id="combo"></div>
  <section class="play"><div id="target" class="target"></div>
- <div class="board${C===4?' big':''}" id="board" aria-label="Papan bahan">${initial.board.map((k,i)=>`<div data-i="${i}" class="tile ${k}" aria-label="${ingredients[k]}"></div>`).join('')}<div id="trace" aria-hidden="true"></div><canvas id="sparks" data-live="0" aria-hidden="true"></canvas>${guide?`<div class="ghost" aria-hidden="true"><img src="assets/sarung.png" alt=""></div>
+ <div class="board${C===4?' big':''}" id="board" aria-label="Papan bahan">${initial.board.map((k,i)=>`<div data-i="${i}" class="${face(k,i===initial.gold)}" aria-label="${label(k,i===initial.gold)}"></div>`).join('')}<div id="trace" aria-hidden="true"></div><canvas id="sparks" data-live="0" aria-hidden="true"></canvas>${guide?`<div class="ghost" aria-hidden="true"><img src="assets/sarung.png" alt=""></div>
  <div class="coach"><p>Ini resepnya. Sambung bahan <b>dari kiri ke kanan</b>.</p><div><button id="skip">Lewati</button><button id="got" class="primary">Coba</button></div></div>`:''}</div>
  <div class="foot"><div id="tip" class="tip" aria-live="polite"></div>${teaching()?'':`<button id="hint" aria-label="Petunjuk${calm()?'':', 5 detik'}" title="Petunjuk${calm()?'':' (−5 detik)'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 17c0-3-3.5-4-3.5-8a6.5 6.5 0 0 1 13 0c0 4-3.5 5-3.5 8zM10 21h4"/></svg>${calm()?'':'<small>−5</small>'}</button>`}</div></section>`
  const grid=$('board')
@@ -423,7 +428,7 @@ function cover(){
 }
 function paintBoard(){
  document.querySelectorAll('#board [data-i]').forEach((el,i)=>{
-  el.className='tile '+round.board[i];hints=0;el.setAttribute('aria-label',ingredients[round.board[i]])
+  el.className=face(round.board[i],i===round.gold);hints=0;el.setAttribute('aria-label',label(round.board[i],i===round.gold))
   if(round.fall?.[i]&&!reduced){el.style.setProperty('--fall',round.fall[i]);el.classList.add('fall')}
  })
 }
@@ -449,7 +454,7 @@ function twist(){
  freeze(1200,()=>{$('target').classList.remove('swap');message()})
 }
 function message(msg){
- $('tip').textContent=msg||(teaching()?'Usap kopi → susu ↓ es, lalu lepas.':shut?'Usap dari ingatan, atau ketuk resepnya.':initial.trait==='perfeksionis'?'Usap dengan teliti. Sekali salah, gagal.':'Usap sesuai resep, lalu lepas.')
+ $('tip').textContent=msg||(teaching()?'Usap kopi → susu ↓ es, lalu lepas.':shut?'Usap dari ingatan, atau ketuk resepnya.':initial.trait==='perfeksionis'?'Usap dengan teliti. Sekali salah, gagal.':round.gold!=null?'Usap sesuai resep. Lewat petak emas: ★★★':'Usap sesuai resep, lalu lepas.')
 }
 function draw(){
  const ids=round.phase==='timeout'?round.route:round.phase==='served'||round.filled?solved:path
@@ -525,11 +530,12 @@ function loop(){
 // Lights the route one ingredient further each time. Free without a clock, five seconds with one.
 function hint(){
  if(round.phase!=='playing'||active!==null||!calm()&&round.ms<=6000)return
- const way=solve(round.board,round.recipe)
+ // Shows the plain way, so the gold one stays for the player to find.
+ const all=routes(round.board,round.recipe),way=all.find(r=>!r.includes(round.gold))||all[0]
  if(hints>=way.length)return
  if(!calm())round.ms-=5000
  hints++;helped=true;waitingSince=performance.now()-6000;showHints(way)
- message(hints<way.length?'Ikuti yang menyala. Ketuk lagi untuk bahan berikutnya.':'Semua bahan menyala. Usap berurutan.')
+ message(hints===1&&!endless&&!today?'Ikuti yang menyala. Dengan petunjuk, paling banyak ★★.':hints<way.length?'Ikuti yang menyala. Ketuk lagi untuk bahan berikutnya.':'Semua bahan menyala. Usap berurutan.')
 }
 function showHints(way=[]){
  document.querySelectorAll('#board [data-i]').forEach((el,i)=>{const step=way.indexOf(i);el.classList.toggle('hint',step>=0&&step<hints);if(step>=0)el.style.setProperty('--hint','"'+(step+1)+'"')})
@@ -552,7 +558,7 @@ function enter(i){
  if(added)pick(i)
  sfx(added?round.board[i]:'undo')
  if(correct){sfx('ready');glove('match',!round.next&&!round.mistakes&&!initial.paid&&combo?'COMBO ×'+(combo+1)+'!':'PAS!');path.forEach((id,step)=>scatter(id,'star',step))}
- if(full)message(correct?'Lepas untuk menyajikan.':'Urutan belum pas, geser mundur.')
+ if(full)message(correct?round.gold==null?'Lepas untuk menyajikan.':path.includes(round.gold)?'Lewat petak emas! Lepas untuk menyajikan.':'Sudah pas. Lepas, atau cari jalur petak emas.':'Urutan belum pas, geser mundur.')
  else message('Geser ke bahan berikutnya.')
 }
 function point(e){return {x:e.clientX,y:e.clientY}}
@@ -635,7 +641,7 @@ function end(){
    daily.score=Math.max(daily.score,round.score)
   }else if(!endless){
    const before=total()
-   round.stars=!round.mistakes&&!helped?3:round.mistakes<2?2:1;stars[level]=Math.max(stars[level]||0,round.stars)
+   round.stars=!round.mistakes&&!helped&&(initial.gold==null||round.golden)?3:round.mistakes<2?2:1;stars[level]=Math.max(stars[level]||0,round.stars)
    if(!round.replay&&level%10===9){round.gift=15;balance+=15;$('coins').textContent=balance;navigator.storage?.persist?.()}
    top=Math.max(top,level+1);done.add(level);best[level]=Math.max(best[level]||0,round.score)
    const reached=total()-total()%50;if(reached>before)round.prize='★ '+reached+': <b>'+gift(reached)[1]+'</b> terbuka di Hias kedai'
@@ -683,7 +689,7 @@ function result(){
  ${round.stars?`<div class="stars" aria-label="${round.stars} dari 3 bintang">${'<i>★</i>'.repeat(round.stars)}${'<i class="off">★</i>'.repeat(3-round.stars)}</div>`:''}</div></div>
  <div class="stats${relax?' three':''}">${relax?'':`<span>Sisa waktu<b>${(round.ms/1000).toFixed(1).replace('.',',')} dtk</b></span>`}<span>Salah<b>${round.mistakes}×</b></span><span>Skor<b>${round.score}</b></span><span>Tip<b>${round.tip} koin</b></span></div>
  ${round.gift?'<div class="lesson"><span class="combo run">Hadiah bab +15 koin</span><br>Baru di toko: <b>'+opening(level+1)[1]+'</b></div>':round.prize&&round.story?'<div class="lesson">'+round.prize+'</div>':round.bonus?`<div class="lesson"><span class="combo">Combo ×${round.combo}</span> Bonus +${round.bonus} poin${round.combo>2?', +1 koin':''}</div>`:round.replay?'<div class="lesson">Main ulang hanya menghitung rekor dan bintang.</div>':''}
- ${round.story?`<blockquote class="story">${round.story}<cite>${guests[guestId]}</cite></blockquote>`:`<div class="lesson">${round.prize?round.prize:today?daily.date===initial.daily?daily.streak+' hari berturut-turut'+(round.replay?'':' &nbsp; • &nbsp; Hadiah +5 koin'):'Masih bisa dicoba lagi.':'Rekor '+(best[level]||0)}</div>`}
+ ${round.story?`<blockquote class="story">${round.story}<cite>${guests[guestId]}</cite></blockquote>`:`<div class="lesson">${round.prize?round.prize:today?daily.date===initial.daily?daily.streak+' hari berturut-turut'+(round.replay?'':' &nbsp; • &nbsp; Hadiah +5 koin'):'Masih bisa dicoba lagi.':unsaved?'Progres tidak bisa disimpan di browser ini.':round.stars===2&&helped?'Tanpa petunjuk bisa dapat ★★★.':round.stars===2&&!round.golden&&initial.gold!=null?'Lewat petak emas bisa dapat ★★★.':'Rekor '+(best[level]||0)}</div>`}
  <div class="results"><button id="retry">Coba lagi</button><button id="next" class="primary">${win?today?'Selesai':'Lanjut':'Pesanan'}</button></div>
  </div></section>`
  main.classList.remove('active');document.querySelectorAll('.poured').forEach(pour)
@@ -695,7 +701,7 @@ function result(){
   if(win&&level%80===0){finale();return}
   order(win)
   // Only a new chapter or a new habit needs the card. Otherwise the next customer orders at the bar.
-  if(win&&!(level>=10&&level<15)&&!chapter(level).start)begin(true)
+  if(win&&!(level>=10&&level<15)&&level!==goldFrom&&!chapter(level).start)begin(true)
  }
 }
 // Rotate the front row after the first celebration.

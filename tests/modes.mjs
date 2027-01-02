@@ -1,6 +1,6 @@
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
-import {solve} from '../puzzle.mjs'
+import {routes} from '../puzzle.mjs'
 const shots=process.argv[2],width=+(process.argv[3]||1280),height=+(process.argv[4]||720)
 const browser=await chromium.launch({channel:'chrome'})
 // Centre of a tile on a 3 x 4 or 4 x 5 tray.
@@ -16,9 +16,10 @@ const open=async state=>{
  p.tip=t=>p.waitForFunction(t=>document.querySelector('#tip')?.textContent.includes(t),t,{timeout:15000})
  p.ready=()=>p.tip('Usap')
  // Solves whatever the screen shows, as a player would.
- p.serve=async(release=true)=>{
+ // Takes the way across the gold tile, unless told to avoid it.
+ p.serve=async(release=true,avoid=false)=>{
   const [board,recipe]=await p.evaluate(()=>['#board [data-i]','.slip.active .tile'].map(q=>[...document.querySelectorAll(q)].map(e=>e.classList[1])))
-  const route=solve(board,recipe);assert.ok(route,'no route on screen')
+  const gold=await p.evaluate(()=>+(document.querySelector('#board .bonus')?.dataset.i??-1)),all=routes(board,recipe),route=all.find(r=>r.includes(gold)!==avoid)||all[0];assert.ok(route,'no route on screen')
   const g=await p.locator('#board').boundingBox()
   for(const [k,i] of route.entries()){await p.mouse.move(...spot(g,i,board.length));if(!k)await p.mouse.down()}
   if(release)await p.mouse.up()
@@ -54,7 +55,7 @@ const twoCups=async()=>{
  assert.equal(a,z);await p.shot('two-fall');assert.equal((await p.saved()).balance??0,0)
  await p.ready();assert.equal(await p.locator('.fall').count(),0);await p.shot('two-second');assert.equal(await p.locator('.slip.finished').count(),1);await p.fits()
  await p.serve();await p.waitForSelector('#retry');await p.shot('two-result')
- const s=await p.saved();assert.equal(s.balance,7);assert.ok(s.best[42]>=180&&s.best[42]<=275,'score '+s.best[42]);assert.deepEqual(p.errors,[])
+ const s=await p.saved();assert.equal(s.balance,7);assert.ok(s.best[42]>=180&&s.best[42]<=325,'score '+s.best[42]);assert.deepEqual(p.errors,[])
 }
 const changes=async()=>{
  const p=await open({level:20,relax:true});await p.fits();await p.click('#go');await p.waitForTimeout(800)
@@ -233,6 +234,30 @@ const beyond=levels=>async()=>{
  }
  assert.deepEqual(p.errors,[])
 }
+// The third star, and what the player is told without it.
+const gold=async()=>{
+ const p=await open({level:7,top:7,relax:true}),lit=()=>p.locator('.stars i:not(.off)').count()
+ await p.click('#go');await p.ready();assert.equal(await p.locator('.bonus').count(),0);await p.serve();await p.waitForSelector('#next');await p.click('#next')
+ assert.match(await p.innerText('.lesson'),/petak emas/);await p.fits();await p.shot('gold-order');await p.click('#go');await p.ready();await p.fits();await p.shot('gold-play')
+ assert.match(await p.getAttribute('.bonus','aria-label'),/petak emas/)
+ await p.serve(false,true);await p.tip('cari jalur petak emas');await p.fits();await p.shot('gold-around');await p.mouse.up()
+ await p.waitForSelector('.stars');assert.equal(await lit(),2);assert.match(await p.innerText('.inner'),/Lewat petak emas bisa/);await p.fits();await p.shot('gold-missed')
+ await p.click('#retry');await p.ready();await p.serve(false);await p.tip('Lewat petak emas');await p.shot('gold-across');await p.mouse.up();await p.waitForSelector('.stars');assert.equal(await lit(),3)
+ await p.click('#retry');await p.ready();await p.click('#hint');await p.tip('paling banyak');await p.fits();await p.shot('gold-hint');await p.serve();await p.waitForSelector('.stars');assert.equal(await lit(),2);assert.match(await p.innerText('.inner'),/Tanpa petunjuk/);await p.fits()
+ assert.equal((await p.saved()).stars[8],3);assert.deepEqual(p.errors,[])
+}
+// Kejar waktu must not leave its board behind, and a browser that cannot save has to say so.
+const fixes=async()=>{
+ const look=()=>p.evaluate(()=>[...document.querySelectorAll('#board [data-i]')].map(e=>e.classList[1]).join()),p=await open({level:90,top:90,relax:true})
+ await p.click('#go');await p.ready();const board=await look();assert.equal(board.split(',').length,20);await p.click('#pause');await p.click('#quit')
+ await p.click('#endless');await p.click('#go');await p.ready();await p.click('#pause');await p.click('#quit');await p.click('#play');await p.click('#go');await p.ready();assert.equal(await look(),board)
+ const q=await open({level:3,relax:true});assert.equal(await q.locator('[role=alert]').count(),0)
+ await q.evaluate(()=>{Object.defineProperty(window,'localStorage',{get(){throw new DOMException('full')}})})
+ await q.click('#go');await q.ready();await q.serve();await q.waitForSelector('#next');assert.match(await q.innerText('.inner'),/tidak bisa disimpan/);await q.fits();await q.shot('unsaved-result')
+ await q.click('#logo');assert.match(await q.innerText('.tagline'),/tidak bisa disimpan/);await q.shot('unsaved-title')
+ const b=await q.locator('.tagline').boundingBox();assert.ok(b.x>=0&&b.x+b.width<=width,'warning leaves the screen')
+ assert.deepEqual([p.errors,q.errors],[[],[]])
+}
 const newcomers=async()=>{
  const p=await open({level:80,top:80,relax:true,met:[16,16,16,16,16,1,1,1]})
  await p.click('#go')
@@ -249,7 +274,7 @@ const newcomers=async()=>{
  await p.locator('.tales article').last().scrollIntoViewIfNeeded()
  await p.shot('new-stories');assert.deepEqual(p.errors,[])
 }
-const scenes={newcomers,map,farA:beyond([80,90,101]),farB:beyond([110,120,130]),farC:beyond([140,151,1100]),twoCups,changes,endless,edges,habits,titleScreen,tutorial,extras,chapterShop,stars,ending}
+const scenes={gold,fixes,newcomers,map,farA:beyond([80,90,101]),farB:beyond([110,120,130]),farC:beyond([140,151,1100]),twoCups,changes,endless,edges,habits,titleScreen,tutorial,extras,chapterShop,stars,ending}
 const queue=(process.argv[5]||process.env.SCENES)?.split(',')||Object.keys(scenes)
 // Three pages at a time keep the clock honest on slower machines.
 try{await Promise.all([1,2,3].map(async()=>{while(queue.length)await scenes[queue.shift()]()}));console.log('OK: two cups, changed order, endless',width)}finally{await browser.close()}
