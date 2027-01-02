@@ -4,7 +4,10 @@ const rows=[
  [1254,1254,392,419,415,[28,431,838]],
  [1254,1254,392,417,835,[28,431,838]],
  [1536,1024,466,497,0,[54,535,1016]],
- [1536,1024,466,505,511,[54,535,1016]]
+ [1536,1024,466,505,511,[54,535,1016]],
+ [1254,1254,400,411,0,[16,424,842]],
+ [1254,1254,400,416,414,[16,426,842]],
+ [1254,1254,400,418,836,[16,426,842]]
 ]
 // Eye centers and radii in the local coordinates of each customer frame.
 // Blend only the eyelids from the closed-eye pose, inside the spectacle rims.
@@ -13,17 +16,21 @@ const eyes=[
  [[149,197,39,31],[256,190,39,31]],
  [[143,166,43,34],[259,160,42,34]],
  [[179,191,44,33],[294,189,43,33]],
- [[177,226,40,32],[295,225,40,32]]
+ [[177,226,40,32],[295,225,40,32]],
+ [[154,171,45,34],[252,169,45,34]],
+ [[154,170,35,27],[250,168,35,27]],
+ [[151,174,48,32],[255,174,50,32]]
 ]
-const smiles=[[204,232,46,34],[206,250,47,33],[208,221,46,34],[236,272,61,40],[236,292,50,36]]
-const blush=[[34,70,52],[32,72,56],[32,73,51],[34,69,50],[34,68,54]]
-const worriedOffset=[[0,5],[0,7],[0,3],[1,0],[0,0]]
-const sheets=['pelanggan','tetangga'].map(name=>Object.assign(new Image(),{src:'assets/'+name+'.webp'}))
+const smiles=[[204,232,46,34],[206,250,47,33],[208,221,46,34],[236,272,61,40],[236,292,50,36],[206,223,45,30],[203,236,43,30],[206,231,42,29]]
+const blush=[[34,70,52],[32,72,56],[32,73,51],[34,69,50],[34,68,54],[34,69,51],[35,67,49],[34,70,52]]
+const worriedOffset=[[0,5],[0,7],[0,3],[1,0],[0,0],[0,4],[0,-1],[0,1]]
+const sheets=['pelanggan','tetangga','tamu'].map(name=>Object.assign(new Image(),{src:'assets/'+name+'.webp'}))
 
+const sheetFor=id=>sheets[id<3?0:id<5?1:2]
 // Poses: 0 waiting, 1 happy, 2 worried. Small still portrait for the story list.
 export function pose(guest,id,column){
  const [w,h,width,height,y,columns]=rows[id]
- guest.style.backgroundImage='url('+sheets[id<3?0:1].src+')'
+ guest.style.backgroundImage='url('+sheetFor(id).src+')'
  guest.style.aspectRatio=width+'/'+height
  guest.style.backgroundSize=(100*w/width)+'% '+(100*h/height)+'%'
  guest.style.backgroundPosition=(100*columns[column]/(w-width))+'% '+(100*y/(h-height))+'%'
@@ -36,7 +43,7 @@ let lean=0,nod=0,tap=0,hop=0,blinkAt=1,blink=0,grin=0,rosy=0
 const canvas=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h})
 function cut(id,col){
  const [, ,w,h,y,columns]=rows[id],c=canvas(w,h)
- c.getContext('2d').drawImage(sheets[id<3?0:1],columns[col],y,w,h,0,0,w,h);return c
+ c.getContext('2d').drawImage(sheetFor(id),columns[col],y,w,h,0,0,w,h);return c
 }
 // Soft ellipses of the laughing pose: closed eyes, or the smile.
 function patch(happy,spots,[dx,dy]){
@@ -49,7 +56,7 @@ function patch(happy,spots,[dx,dy]){
  p.setTransform(1,0,0,1,0,0);p.globalCompositeOperation='source-in';p.drawImage(happy,0,0);return c
 }
 function load(){
- const sheet=sheets[who<3?0:1]
+ const sheet=sheetFor(who)
  layers=null;painted=false
  if(!sheet.complete||!sheet.naturalWidth)return
  const base=cut(who,column),happy=cut(who,1),shift=column===2?worriedOffset[who]:[0,0]

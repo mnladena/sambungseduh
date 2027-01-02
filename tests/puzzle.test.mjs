@@ -161,12 +161,13 @@ test('stars: every fifty open one free thing, forever',()=>{
  assert.equal(ids.size,120);const every=shop.flatMap(s=>s.items.map(i=>i[0]).filter(Boolean));assert.equal(new Set(every).size,every.length,'ids are unique');assert.deepEqual([gift(50)[0],gift(150)[0],gift(250)[0],gift(0),gift(49)],['sakura','laut','bersalju',null,null])
 })
 test('progress code: round trip, and nothing odd gets in',async()=>{
- const done=[...Array(300).keys()],save={level:120,top:300,done,stars:{0:3,5:2},best:{0:190},balance:77,combo:2,relax:false,quiet:true,record:{score:900,served:5},met:[1,2,3,4,5],usual:'moka',owned:['kucing','n10'],worn:{meja:'kucing',nampan:'n10',suasana:'sakura',tatakan:'t100'},seen:300,starSeen:300,daily:{date:'2027-01-01',streak:3,score:200}}
+ const done=[...Array(300).keys()],save={level:120,top:300,done,stars:{0:3,5:2},best:{0:190},balance:77,combo:2,relax:false,quiet:true,record:{score:900,served:5},met:[1,2,3,4,5,6,7,8],usual:'moka',owned:['kucing','n10'],worn:{meja:'kucing',nampan:'n10',suasana:'sakura',tatakan:'t100'},seen:300,starSeen:300,daily:{date:'2027-01-01',streak:3,score:200}}
  const code=await pack(JSON.stringify(save)),back=await unpack(' '+code.slice(0,20)+'\n'+code.slice(20));assert.match(code,/^SS1/);assert.ok(code.length<2000)
  for(const k in save)assert.deepEqual(back[k],save[k],k);assert.equal(back.tutored,true)
  for(const bad of ['','SS1','halo',code.slice(0,-30),'SS0'+btoa('{}'),'SS0'+btoa('null'),'SS1!!'])await assert.rejects(unpack(bad),undefined,bad)
+ assert.deepEqual(clean({done:[],met:[12,11,10,9,8]}).met,[12,11,10,9,8,0,0,0])
  const odd=clean({done:[2,-1,'x',1e9,2.5],level:99,stars:{2:9,7:3},balance:'<img>',worn:{meja:'../x',nampan:'n7',tatakan:'t9999',suasana:'bersalju'},owned:['zzz',{}],met:'a',usual:'__proto__',daily:{date:'<b>'},record:null})
- assert.deepEqual([odd.done,odd.level,odd.top,odd.stars,odd.balance,odd.worn,odd.owned,odd.met,odd.usual,odd.daily],[[2],99,99,{2:3},0,{},[],[0,0,0,0,0],undefined,{}])
+ assert.deepEqual([odd.done,odd.level,odd.top,odd.stars,odd.balance,odd.worn,odd.owned,odd.met,odd.usual,odd.daily],[[2],99,99,{2:3},0,{},[],[0,0,0,0,0,0,0,0],undefined,{}])
 })
 test('daily order: same for everyone on a date, different on the next',()=>{
  assert.deepEqual(createDaily('2027-01-01'),createDaily('2027-01-01'));const seen=new Set()

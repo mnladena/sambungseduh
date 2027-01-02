@@ -171,7 +171,7 @@ export function createEndless(served,rng=Math.random,usual,guest=served%5){
   return order({key,pool,seconds:time(20),twist:twistFor(key,rng()<.5)},rng)
  }
  const hard=served>=14&&rng()<.4?60:0
- return order({key:pick(served<3?short:hard?big:[...short,...long]),hard,holes:hard&&served>=18?2:0,pool,seconds:time(15),trait:served>=11&&rng()<.6?traits[guest]:null,usual},rng)
+ return order({key:pick(served<3?short:hard?big:[...short,...long]),hard,holes:hard&&served>=18?2:0,pool,seconds:time(15),trait:served>=11&&rng()<.6?traits[guest%traits.length]:null,usual},rng)
 }
 // The same board for everyone on the same date (YYYY-MM-DD).
 export function createDaily(date){

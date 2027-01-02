@@ -5,7 +5,7 @@ import {pack,unpack} from './cadangan.mjs'
 import {play,renderMusic} from './sound.mjs'
 import {glove,raiseGlove} from './cursor.mjs'
 import {createSparks} from './sparks.mjs'
-import {shop,stories,milestones,thanks,tray,coaster,gift,opening,stock} from './kedai.mjs'
+import {guests,customerAt,shop,stories,milestones,thanks,tray,coaster,gift,opening,stock} from './kedai.mjs'
 const $=id=>document.getElementById(id)
 const screenEl=$('screen'),main=document.querySelector('main'),modal=document.querySelector('dialog')
 const ingredients={coffee:'Kopi',milk:'Susu',ice:'Es',berry:'Stroberi',chocolate:'Cokelat',palm:'Gula aren',hole:'Petak kosong'}
@@ -32,13 +32,13 @@ function chapter(l){
 }
 // Invented drinks carry their name in the key.
 const nameOf=key=>names[key]||(recipeOf(key).includes('ice')?'Es kopi ':'Kopi ')+key.slice(1).split(':')[0].toLowerCase()
-const guests=['Laras','Dimas','Nisa','Pak Joko','Bu Sari']
+const regulars=()=>top>=80?guests.length:5
 let saved={}
 try{saved=JSON.parse(localStorage.keburu||'{}')}catch{}
 let level=saved.level??0,muted=!!saved.muted,quiet=saved.quiet??muted,relax=saved.relax??true,guide=false,tutored=!!saved.tutored,reduced=saved.reduced??matchMedia('(prefers-reduced-motion: reduce)').matches
 let balance=saved.balance||0,combo=saved.combo||0,record=saved.record||{score:0,served:0},done=new Set(saved.done),best=saved.best||{}
 // The shop, the customers' stories and the daily order.
-let owned=new Set(saved.owned),worn=saved.worn||{},met=saved.met||[0,0,0,0,0],seen=saved.seen||0,starSeen=saved.starSeen||0,daily=saved.daily||{},today=false,here=null,hints=0,helped=false,C=3,R=4
+let owned=new Set(saved.owned),worn=saved.worn||{},met=guests.map((_,i)=>saved.met?.[i]??0),seen=saved.seen||0,starSeen=saved.starSeen||0,daily=saved.daily||{},today=false,here=null,hints=0,helped=false,C=3,R=4
 // The map: how far the player has come, and up to three stars per level.
 let top=Math.max(saved.top||0,level,...[...done].map(n=>n+1)),stars=saved.stars||{}
 let waitingSince=0,pausedAt=0,context,scene,paintGlass,pose='order',round,initial,active=null,endless=null,usual=saved.usual,shut=false,back,hold,wantPause=false,lastPoint,bounds,emit,path=[],solved=[],music,timer,delay,feedback,guestId
@@ -143,7 +143,7 @@ function order(fresh=true){
  round={phase:'order'}
  main.classList.remove('active','paused')
  $('pause').hidden=true
- guestId=today?+initial.daily.slice(-2)%5:level%5
+ guestId=today?+initial.daily.slice(-2)%regulars():customerAt(level)
  $('cup').hidden=true
  $('coins').textContent=balance
  arrive((today?'hari':level)+'-'+guestId);expression('order')
@@ -268,7 +268,7 @@ function shopCard(){
 }
 function storyCard(){
  leaveHome();say('Mau dengar ceritaku?')
- screenEl.innerHTML=`<section class="card"><div class="inner"><h1>Cerita pelanggan</h1><div class="tales">${guests.map((name,id)=>{
+ screenEl.innerHTML=`<section class="card"><div class="inner"><h1>Cerita pelanggan</h1><div class="tales">${guests.slice(0,regulars()).map((name,id)=>{
   const open=milestones.filter(n=>met[id]>=n).length
   return `<article><div class="face"><span></span></div><div><h2>${name} <small>${'♥'.repeat(open)+'♡'.repeat(milestones.length-open)}</small></h2>${stories[id].slice(0,open).map(t=>`<p>${t}</p>`).join('')}${open<milestones.length?`<p class="locked">Sajikan ${milestones[open]-met[id]} pesanan lagi untuk ${open?'lanjutannya':'mendengar ceritanya'}.</p>`:''}</div></article>`
  }).join('')}</div><button id="return">Kembali</button></div></section>`
@@ -335,7 +335,7 @@ function startEndless(){
  nextCustomer()
 }
 function nextCustomer(){
- guestId=endless.turn++%5
+ guestId=endless.turn++%regulars()
  initial=createEndless(endless.served,Math.random,usual,guestId)
  round={phase:'order'};arrive('endless-'+endless.turn);begin()
 }
@@ -361,7 +361,7 @@ function menu(e,from=Math.max(0,level-90)){
  <div class="maphead"><button id="return">‹ Kembali</button><span title="Hadiah bintang berikutnya">★ ${total()} / ${total()-total()%50+50}</span></div></section>`
  const list=document.querySelector('.levels'),here=list.querySelector('[data-level="'+(e===null?from+90:level)+'"]')
  list.scrollTop=here.offsetTop-list.clientHeight/2
- document.querySelectorAll('.map .face span').forEach(el=>portrait(el,top%5,0))
+ document.querySelectorAll('.map .face span').forEach(el=>portrait(el,customerAt(top),0))
  if(from)$('older').onclick=()=>menu(null,Math.max(0,from-90))
  $('return').onclick=()=>back()
  document.querySelectorAll('[data-level]').forEach(el=>el.onclick=()=>{level=+el.dataset.level;save();order()})
@@ -698,15 +698,16 @@ function result(){
   if(win&&!(level>=10&&level<15)&&!chapter(level).start)begin(true)
  }
 }
-// Every 80 levels everyone comes by at once.
+// Rotate the front row after the first celebration.
 function finale(){
+ const group=level===80?[3,4,0,2,1]:[3,4,5,6,7]
  here=null;main.classList.add('party');$('cup').hidden=true;glove('');sfx('win')
- screenEl.innerHTML=`<div class="crowd" aria-hidden="true">${garland('lampu')}${[3,4,0,2,1].map(id=>'<div style="--n:'+id+'"><span></span></div>').join('')}</div>
+ screenEl.innerHTML=`<div class="crowd" aria-hidden="true">${garland('lampu')}${group.map(id=>'<div style="--n:'+id+'"><span></span></div>').join('')}</div>
  <section class="card"><div class="inner"><div class="label">PESTA LEVEL ${level}</div><h1>Kedaimu selalu ramai</h1>
  <p class="lesson">Terima kasih sudah menyeduh dengan sabar. Semua orang punya tempat di sini, dan itu berkat kamu. Besok kedai buka lagi dengan menu baru.</p>
- <div class="stats three"><span>Gelas disajikan<b>${met.reduce((a,n)=>a+n,0)}</b></span><span>Bintang<b>${total()}</b></span><span>Cerita<b>${met.reduce((a,n)=>a+milestones.filter(m=>n>=m).length,0)}/${milestones.length*5}</b></span></div>
+ <div class="stats three"><span>Gelas disajikan<b>${met.reduce((a,n)=>a+n,0)}</b></span><span>Bintang<b>${total()}</b></span><span>Cerita<b>${met.reduce((a,n)=>a+milestones.filter(m=>n>=m).length,0)}/${milestones.length*regulars()}</b></span></div>
  <div class="results"><button id="retry">Peta</button><button id="next" class="primary">Lanjut</button></div></div></section>`
- document.querySelectorAll('.crowd span').forEach((el,k)=>portrait(el,[3,4,0,2,1][k],1))
+ document.querySelectorAll('.crowd span').forEach((el,k)=>portrait(el,group[k],1))
  $('next').onclick=()=>order();$('retry').onclick=()=>{order();menu()}
 }
 function pause(){

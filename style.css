@@ -638,3 +638,8 @@ main:not(.reduced) .now .face{animation:beat 1.8s ease-in-out infinite}
 .mapping #wallet{display:none}
 .swapping{grid-template-columns:1fr 1fr!important}
 .swapping small{display:block;font-size:.85em}
+
+@media(min-aspect-ratio:121/100) and (max-height:540px){
+ .inner:has(.story){padding-block:2.5cqw;max-height:92dvh;overflow-y:auto;touch-action:pan-y}
+ .inner:has(.story) .stats{margin-block:2cqw}
+}

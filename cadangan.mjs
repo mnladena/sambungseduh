@@ -1,6 +1,6 @@
 // Progress as one line of text, so it can move to another phone without an account.
 import {recipes} from './puzzle.mjs'
-import {shop,stock} from './kedai.mjs'
+import {guests,shop,stock} from './kedai.mjs'
 const through=(data,stream)=>new Response(new Blob([data]).stream().pipeThrough(stream)).arrayBuffer()
 export async function pack(text){
  const small=globalThis.CompressionStream
@@ -23,7 +23,7 @@ export function clean(d){
  const worn={};for(const [slot,all] of sold)if(all.includes(d.worn?.[slot]))worn[slot]=d.worn[slot]
  return {level:int(d.level,top),top,stars,done,best:perLevel(d.best,1e5),balance:int(d.balance),combo:int(d.combo),tutored:true,
   relax:d.relax!==false,muted:!!d.muted,quiet:!!d.quiet,reduced:!!d.reduced,
-  record:{score:int(d.record?.score),served:int(d.record?.served)},met:[0,1,2,3,4].map(i=>int(d.met?.[i])),
+  record:{score:int(d.record?.score),served:int(d.record?.served)},met:guests.map((_,i)=>int(d.met?.[i])),
   usual:Object.hasOwn(recipes,d.usual)?d.usual:undefined,owned:Array.isArray(d.owned)?d.owned.filter(i=>i&&ids.has(i)):[],worn,seen:int(d.seen,top),starSeen:int(d.starSeen,sum),
   daily:/^\d{4}-\d\d-\d\d$/.test(d.daily?.date)?{date:d.daily.date,streak:int(d.daily.streak),score:int(d.daily.score)}:{}}
 }

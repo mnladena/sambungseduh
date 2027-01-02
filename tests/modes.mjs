@@ -233,7 +233,23 @@ const beyond=levels=>async()=>{
  }
  assert.deepEqual(p.errors,[])
 }
-const scenes={map,farA:beyond([80,90,101]),farB:beyond([110,120,130]),farC:beyond([140,151,1100]),twoCups,changes,endless,edges,habits,titleScreen,tutorial,extras,chapterShop,stars,ending}
+const newcomers=async()=>{
+ const p=await open({level:80,top:80,relax:true,met:[16,16,16,16,16,1,1,1]})
+ await p.click('#go')
+ for(const [i,name] of ['Tara','Mbah Karto','Kirana'].entries()){
+  await p.ready();await p.fits()
+  assert.equal(await p.getAttribute('#guest','aria-label'),name)
+  await p.shot('new-'+i);await p.serve();await p.waitForSelector('.story')
+  assert.equal(await p.innerText('.story cite'),name);assert.equal((await p.saved()).met[i+5],2)
+  await p.fits();await p.shot('new-result-'+i)
+  if(i<2)await p.click('#next')
+ }
+ await p.click('#logo');await p.click('#stories')
+ assert.equal(await p.locator('.tales article').count(),8)
+ await p.locator('.tales article').last().scrollIntoViewIfNeeded()
+ await p.shot('new-stories');assert.deepEqual(p.errors,[])
+}
+const scenes={newcomers,map,farA:beyond([80,90,101]),farB:beyond([110,120,130]),farC:beyond([140,151,1100]),twoCups,changes,endless,edges,habits,titleScreen,tutorial,extras,chapterShop,stars,ending}
 const queue=(process.argv[5]||process.env.SCENES)?.split(',')||Object.keys(scenes)
 // Three pages at a time keep the clock honest on slower machines.
 try{await Promise.all([1,2,3].map(async()=>{while(queue.length)await scenes[queue.shift()]()}));console.log('OK: two cups, changed order, endless',width)}finally{await browser.close()}

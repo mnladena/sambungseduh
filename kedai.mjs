@@ -42,13 +42,22 @@ export function stock(slot,top,stars=0){
  if(slot==='tatakan')for(let n=50;n<=stars;n+=50)if(!rooms.includes(n))items.splice(1,0,coaster(n).item)
  return items
 }
+export const guests=['Laras','Dimas','Nisa','Pak Joko','Bu Sari','Tara','Mbah Karto','Kirana']
+// In the two chapters with fixed customer traits keep the original pairings.
+export function customerAt(level){
+ const theme=Math.floor(level/10)%8
+ return level<80||theme===4||theme===7?level%5:(level+5)%guests.length
+}
 // What each customer says when the cup is right.
 export const thanks=[
  ['Makasih!','Pas di lidah!','Wah, aku jadi dapat ide!'],
  ['Makasih, Kak!','Gas lagi, nih!','Segar! Siap antar lagi.'],
  ['Makasih!','Rapi sekali.','Nah, ini baru pas.'],
  ['Makasih, Mas!','Seperti biasa, enak.','Hangat sampai hati.'],
- ['Makasih, Nak!','Wah, juara!','Besok saya ke sini lagi.']
+ ['Makasih, Nak!','Wah, juara!','Besok saya ke sini lagi.'],
+ ['Pas buat siaran!','Makasih, ya!','Boleh kurekam bunyinya?'],
+ ['Maturnuwun, Nak.','Wangi sekali.','Ah, rasa kebun sendiri.'],
+ ['Mekar deh, senyumku!','Terima kasih!','Harum kayak melati!']
 ]
 // Each customer tells the next part after this many orders.
 export const milestones=[2,5,9,12,15]
@@ -77,5 +86,20 @@ export const stories=[
   'Dulu saya jualan kopi keliling. Saya tahu rasanya menunggu pembeli pertama.',
   'Kedai ini mirip gerobak lama saya. Hangat. Jaga baik-baik, ya.',
   'Satpam depan mentraktir saya tadi. Kopi paling enak seumur hidup.',
-  'Resep gerobak saya untuk kamu saja: sabar, hangat, dan ingat nama orang.']
+  'Resep gerobak saya untuk kamu saja: sabar, hangat, dan ingat nama orang.'],
+ ['Aku Tara, penyiar radio malam. Boleh kurekam bunyi sendokmu mengaduk kopi?',
+  'Kemarin rekamannya kuputar di radio. Ada yang menelepon, katanya sendokmu fals.',
+  'Ternyata penelepon itu Nisa! Dia tahu cangkir buatannya cuma dari bunyinya.',
+  'Nisa datang ke studio bawa enam cangkir. Kami main lagu pakai sendok sampai pagi.',
+  'Dengar pembuka acaraku yang baru? Denting pertama itu dari mejamu.'],
+ ['Dulu Mbah menanam dua pohon kopi. Satu buat Mbah, satu lagi buat burung.',
+  'Burungnya tak paham pembagian, Nak. Buah di dua pohon itu habis semua.',
+  'Tadi Mbah nemu bibit kopi di balik pagar. Rupanya si burung ikut menanam.',
+  'Bibitnya sudah setinggi lutut. Mbah bawakan satu buat halaman kedai, ya.',
+  'Nah, kopimu hari ini dari panen pertama pohon kita. Separuh buahnya Mbah sisakan di dahan.'],
+ ['Aku jual bunga di stasiun. Setiap Jumat ada yang pesan satu tangkai tanpa nama.',
+  'Pesannya cuma begini, “Tolong taruh di bangku paling ujung.” Aku jadi penasaran.',
+  'Tadi aku lihat seorang ibu mengambil bunganya. Dia meninggalkan secarik kertas.',
+  'Di kertas itu ada gambar bunga yang sama. Di bawahnya tertulis, “Giliranmu, ya.”',
+  'Jumat ini kutinggal dua tangkai. Satu buat ibu itu, satu lagi buat siapa pun yang mau menggambar.']
 ]
